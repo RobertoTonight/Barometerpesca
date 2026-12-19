@@ -2,7 +2,7 @@
 // A cada abertura a página é buscada na rede primeiro: se tiver versão
 // nova, ela já entra sozinha. O cache é só reserva pra abrir sem internet.
 // Os dados de pressão/maré vêm sempre da rede (Open-Meteo), nunca do cache.
-var CACHE = "barometro-do-pescador-v3";
+var CACHE = "barometro-do-pescador-v4";
 var ARQUIVOS = ["./", "./index.html", "./manifest.json", "./icon.svg"];
 
 self.addEventListener("install", function (e) {
@@ -22,6 +22,11 @@ self.addEventListener("activate", function (e) {
   );
 });
 
+// A página pede pra assumir na hora quando detecta versão nova instalada.
+self.addEventListener("message", function (e) {
+  if (e.data && e.data.tipo === "SKIP_WAITING") self.skipWaiting();
+});
+
 self.addEventListener("fetch", function (e) {
   var url = new URL(e.request.url);
   // API de clima/maré/geocoding: sempre rede, sem cache
@@ -29,7 +34,8 @@ self.addEventListener("fetch", function (e) {
   // página e arquivos: rede primeiro (atualiza sozinho a cada abertura),
   // guardando a cópia nova no cache; sem internet, abre a cópia guardada
   e.respondWith(
-    fetch(e.request).then(function (resposta) {
+    // no-store: nem o cache HTTP do navegador segura a versão velha
+    fetch(e.request, { cache: "no-store" }).then(function (resposta) {
       var copia = resposta.clone();
       caches.open(CACHE).then(function (c) { c.put(e.request, copia); });
       return resposta;

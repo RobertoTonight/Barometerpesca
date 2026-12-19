@@ -11,9 +11,18 @@ Novidades (pedido do grupo de pesca):
 - **🌊 Tábua de marés** — maré enchendo/vazando agora, horários e alturas da maré
   alta e baixa de hoje e amanhã, amplitude do dia e curva do dia com marcador do
   agora. Fonte: Open-Meteo Marine (`sea_level_height_msl`, grátis, sem chave).
-  É estimativa de modelo, com altura em relação ao nível médio do mar — não é o
-  zero da tábua oficial da Marinha; pra navegação, confere a tábua oficial.
+  Na Grande São Luís (São Luís, Paço do Lumiar, São José de Ribamar, Raposa e
+  litorânea) o modelo é **calibrado pela tábua pública de São Luís**
+  (tabuademares.com não tem API e proíbe copiar/redistribuir os dados, então
+  calibramos o modelo em vez de copiar a tabela): atraso de 33 min no horário
+  e altura convertida pra régua da tábua (1,176 × modelo + 2,80). Conferência
+  em 35 extremos de 18–26/12/2026: erro médio de horário caiu de 34,5 pra
+  4,9 min e o de altura ficou em 0,09 m. Fora da região, modelo puro com aviso.
+  Pra navegação, confere a tábua oficial da Marinha.
   Ponto longe do mar mostra aviso em vez de inventar maré.
+- **🔄 Atualização ao abrir** — abrir o app instalado já entra na versão nova:
+  a página força a checagem do service worker a cada abertura e recarrega uma
+  vez quando a versão nova assume (sem fechar/abrir de novo).
 - **🌙 Fases da lua** — fase de hoje desenhada com a sombra certa, % iluminada,
   idade da lua, próximas datas de lua cheia e nova, calculadas no próprio aparelho
   (sem API). Com a leitura do pescador: lua cheia/nova = maré de sizígia (grande),
@@ -35,7 +44,8 @@ Ponto padrão: Paço do Lumiar/MA. Dá pra trocar por busca de cidade ou GPS
 
 Pra atualizar depois: edita o arquivo no GitHub (ou envia de novo) que a Vercel
 publica sozinha. Se mexer no `index.html`, troca o nome do cache no `sw.js`
-(ex.: `barometro-do-pescador-v2` → `v3`) pra quem instalou receber a versão nova.
+(ex.: `barometro-do-pescador-v4` → `v5`) pra quem instalou receber a versão nova
+já na próxima abertura.
 
 ## Alternativa rápida (sem GitHub)
 

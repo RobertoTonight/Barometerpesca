@@ -189,10 +189,10 @@
   <div id="mareLista"></div>
   <canvas id="graficoMare" width="900" height="400"></canvas>
   <div class="legenda"><span id="mareLegInicio"></span><span>▼ agora</span><span id="mareLegFim"></span></div>
-  <div class="mare-nota">
-    Estimativa do modelo Open-Meteo Marine pro ponto de pesca, com altura em relação ao
-    nível médio do mar (não é o zero da tábua oficial). Horário e altura podem variar
-    um pouco conforme o local exato — pra navegação, confere a tábua oficial da Marinha.
+  <div class="mare-nota" id="mareNota">
+    Estimativa do modelo Open-Meteo Marine calibrada pela tábua de marés de São Luís
+    pra Grande São Luís (São Luís, Paço do Lumiar, São José de Ribamar, Raposa e
+    litorânea). Pra navegação, confere a tábua oficial da Marinha.
   </div>
 </div>
 
@@ -574,6 +574,37 @@ function mostrarLua() {
 }
 
 // ---------- tábua de marés (Open-Meteo Marine, sem chave) ----------
+// Calibração pra Grande São Luís, derivada em 19/12/2026 comparando 35 extremos
+// do modelo (18–26/12/2026, ponto Paço do Lumiar) com a tábua pública de
+// São Luís (tabuademares.com, que não tem API e proíbe copiar/redistribuir os
+// dados — por isso calibramos o modelo em vez de copiar a tabela):
+//   horário: modelo adiantado 22–45 min (média 34,5) -> atraso de 33 min
+//            (erro médio 34,5 -> 4,9 min, máx. 12 min)
+//   altura:  tábua (régua BMI) ≈ 1,176 × modelo (nível médio) + 2,80
+//            (erro médio 0,09 m, máx. 0,20 m; só offset daria 0,37 m)
+var CALIB_MARE = { atrasoMin: 33, escala: 1.176, offset: 2.80 };
+function naGrandeSaoLuis() {
+  // São Luís, Paço do Lumiar, São José de Ribamar, Raposa, Alcântara e litorânea
+  return ponto.lat >= -2.85 && ponto.lat <= -2.20 &&
+         ponto.lon >= -44.55 && ponto.lon <= -43.85;
+}
+function calibrarMare(valores) {
+  // Atrasa a curva (valor de agora = modelo de 33 min atrás, interpolado)
+  // e converte a altura pra régua da tábua. Fora da região, devolve cru.
+  if (!naGrandeSaoLuis()) return valores;
+  var atrasoH = CALIB_MARE.atrasoMin / 60;
+  return valores.map(function (v, i) {
+    if (v === null || isNaN(v)) return v;
+    var pos = i - atrasoH;
+    var i0 = Math.max(0, Math.floor(pos));
+    var i1 = Math.min(valores.length - 1, i0 + 1);
+    var a = valores[i0], b = valores[i1];
+    if (a === null || b === null) return v;
+    var bruto = a + (b - a) * Math.min(1, Math.max(0, pos - i0));
+    return CALIB_MARE.escala * bruto + CALIB_MARE.offset;
+  });
+}
+
 function urlMare() {
   return "https://marine-api.open-meteo.com/v1/marine?latitude=" + ponto.lat +
     "&longitude=" + ponto.lon +
@@ -674,7 +705,16 @@ function carregarMare() {
 }
 
 function mostrarMare(d) {
-  var tempos = d.hourly.time, valores = d.hourly.sea_level_height_msl;
+  var tempos = d.hourly.time, valores = calibrarMare(d.hourly.sea_level_height_msl);
+  $("mareNota").textContent = naGrandeSaoLuis()
+    ? "Estimativa do modelo Open-Meteo Marine calibrada pela tábua de marés de " +
+      "São Luís pra Grande São Luís (São Luís, Paço do Lumiar, São José de " +
+      "Ribamar, Raposa e litorânea): horário e altura ajustados pra bater com " +
+      "a tábua. Pra navegação, confere a tábua oficial da Marinha."
+    : "Estimativa do modelo Open-Meteo Marine pro ponto de pesca, com altura em " +
+      "relação ao nível médio do mar (não é o zero da tábua oficial) e sem a " +
+      "calibração da Grande São Luís. Horário e altura podem variar conforme o " +
+      "local exato — pra navegação, confere a tábua oficial da Marinha.";
   var validos = valores.filter(function (v) { return v !== null && !isNaN(v); });
   if (validos.length < 12) {
     $("mareEstado").textContent = "🌊 Sem maré neste ponto";
@@ -696,7 +736,15 @@ function mostrarMare(d) {
   var alturaAgora = v0 + (v1 - v0) * (sp.minuto / 60);
   var subindo = v1 > v0;
 
-  var extremos = extremosMare(tempos, valores);
+  // Tabela: extremos do modelo cru deslocados/convertidos (mais preciso que
+  // detectar pico na curva interpolada). Curva/estado usam a série calibrada.
+  var extremos = extremosMare(tempos, d.hourly.sea_level_height_msl);
+  if (naGrandeSaoLuis()) {
+    extremos = extremos.map(function (e) {
+      return { alta: e.alta, minutosSerie: e.minutosSerie + CALIB_MARE.atrasoMin,
+               altura: CALIB_MARE.escala * e.altura + CALIB_MARE.offset, data: e.data };
+    });
+  }
   var proximo = null, anterior = null;
   extremos.forEach(function (e) {
     if (e.minutosSerie > minutosAgora && !proximo) proximo = e;
@@ -792,11 +840,44 @@ $("btnGps").addEventListener("click", function () {
 
 $("btnAtualizar").addEventListener("click", carregar);
 
-// ---------- PWA ----------
+// ---------- PWA: abrir = já estar na versão nova ----------
+// Quem instalou com versão antiga (cache-first) ficava preso na página velha:
+// o navegador só checa o sw.js de tempos em tempos. Aqui a gente força a
+// checagem a cada abertura/volta pra tela e recarrega uma vez quando um
+// service worker novo assume, com trava anti-loop.
 if ("serviceWorker" in navigator) {
-  window.addEventListener("load", function () {
-    navigator.serviceWorker.register("sw.js").catch(function () { /* sem SW, funciona igual */ });
+  var tinhaControle = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange", function () {
+    if (!tinhaControle) return; // primeira instalação: não recarrega
+    var ultimo = 0;
+    try { ultimo = +sessionStorage.getItem("barometro_sw_reload") || 0; } catch (e) {}
+    if (Date.now() - ultimo < 15000) return; // trava anti-loop
+    try { sessionStorage.setItem("barometro_sw_reload", String(Date.now())); } catch (e) {}
+    window.location.reload();
   });
+  navigator.serviceWorker.register("sw.js", { updateViaCache: "none" })
+    .then(function (reg) {
+      var checar = function () {
+        if (reg.waiting) reg.waiting.postMessage({ tipo: "SKIP_WAITING" });
+        reg.update().catch(function () {});
+      };
+      checar(); // checa já na abertura, sem esperar o navegador
+      reg.addEventListener("updatefound", function () {
+        var novo = reg.installing;
+        if (!novo) return;
+        novo.addEventListener("statechange", function () {
+          if (novo.state === "installed" && navigator.serviceWorker.controller) {
+            novo.postMessage({ tipo: "SKIP_WAITING" });
+          }
+        });
+      });
+      document.addEventListener("visibilitychange", function () {
+        if (document.visibilityState === "visible") checar();
+      });
+      window.addEventListener("pageshow", checar);
+      setInterval(checar, 15 * 60 * 1000);
+    })
+    .catch(function () { /* sem SW, funciona igual */ });
 }
 
 carregar();
