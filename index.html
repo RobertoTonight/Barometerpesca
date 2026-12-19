@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0d1b1e">
+<meta name="description" content="Barômetro do Dom: pressão atmosférica, tendência e a hora do peixe. Sem propaganda.">
+<title>Barômetro do Dom 🎣</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: linear-gradient(180deg, #0d1b1e 0%, #10262b 100%);
+    color: #e8f4f2; min-height: 100vh; padding: 18px 16px 40px;
+    max-width: 640px; margin: 0 auto;
+  }
+  h1 { font-size: 26px; text-align: center; color: #7fd1c0; }
+  .sub { text-align: center; color: #8aa8a2; font-size: 14px; margin: 4px 0 14px; }
+  .local { text-align: center; font-size: 17px; font-weight: 600; }
+  .atualizado { text-align: center; color: #8aa8a2; font-size: 13px; margin-top: 2px; }
+
+  .pressao { text-align: center; margin: 18px 0 2px; }
+  .pressao .num {
+    font-size: clamp(72px, 22vw, 120px); font-weight: 800; line-height: 1;
+    font-variant-numeric: tabular-nums; letter-spacing: -2px;
+    transition: color 1.2s ease, text-shadow 1.2s ease;
+  }
+  .pressao .un { font-size: 22px; font-weight: 700; color: #8aa8a2; }
+  .tendencia { text-align: center; font-size: 19px; font-weight: 600; margin: 6px 0 2px; }
+  .dois-numeros { text-align: center; color: #a9c6c0; font-size: 14px; line-height: 1.55; margin: 8px 4px 0; }
+  .dois-numeros b { color: #e8f4f2; }
+
+  .peixe-box {
+    text-align: center; padding: 16px 12px 12px; border-radius: 18px;
+    margin: 18px 0; background: #14333a; transition: background 1s ease;
+  }
+  .peixe-box.bom { background: #14532d; }
+  .peixe-box.otimo { background: #7c2d12; }
+  .peixe-box.ruim { background: #26313d; }
+  .peixe-titulo { font-size: 24px; font-weight: 800; margin-top: 4px; }
+  .peixe-texto { font-size: 15px; color: #d7e8e4; margin-top: 4px; line-height: 1.5; }
+  .peixe-svg { width: 190px; max-width: 60vw; height: auto; }
+  @keyframes abanar { 0%,100% { transform: rotate(-4deg); } 50% { transform: rotate(5deg); } }
+  @keyframes lingua { 0%,100% { transform: scaleX(1); } 50% { transform: scaleX(1.25); } }
+  @keyframes flutuar { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+  @keyframes zzz { 0% { opacity: 0; transform: translateY(4px); } 40% { opacity: 1; } 100% { opacity: 0; transform: translateY(-10px); } }
+  .animado .cauda { transform-origin: 30px 60px; animation: abanar .45s ease-in-out infinite; }
+  .animado .lingua { transform-origin: 128px 66px; animation: lingua .5s ease-in-out infinite; }
+  .animado .corpo-grupo { animation: flutuar 1.6s ease-in-out infinite; }
+  .dormindo .zzz { animation: zzz 2.4s ease-in-out infinite; }
+  @media (prefers-reduced-motion: reduce) {
+    .animado .cauda, .animado .lingua, .animado .corpo-grupo, .dormindo .zzz { animation: none; }
+  }
+
+  .grade { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0; }
+  .cartao { background: #122b31; border-radius: 14px; padding: 12px 14px; }
+  .cartao .rotulo { font-size: 12px; color: #8aa8a2; text-transform: uppercase; letter-spacing: .06em; }
+  .cartao .valor { font-size: 22px; font-weight: 700; margin-top: 2px; }
+  .cartao .detalhe { font-size: 13px; color: #a9c6c0; margin-top: 2px; line-height: 1.45; }
+  .cartao.largo { grid-column: 1 / -1; }
+
+  .medidor-wrap { text-align: center; margin: 10px 0 0; }
+  .medidor-wrap svg { width: 250px; max-width: 78vw; height: auto; }
+
+  h2 { font-size: 17px; color: #7fd1c0; margin: 22px 0 8px; }
+  canvas { width: 100%; height: 230px; background: #10262b; border-radius: 14px; display: block; }
+  .legenda { display: flex; justify-content: space-between; color: #8aa8a2; font-size: 12px; margin-top: 6px; }
+
+  .busca { display: flex; gap: 8px; margin-top: 10px; }
+  .busca input {
+    flex: 1; min-width: 0; padding: 13px 14px; font-size: 16px; border-radius: 12px;
+    border: 1px solid #1f454e; background: #0f242a; color: #e8f4f2; outline: none;
+  }
+  .busca input:focus { border-color: #1d9e75; }
+  button {
+    padding: 13px 16px; font-size: 15px; font-weight: 700; border: 0; border-radius: 12px;
+    background: #1d9e75; color: #fff; cursor: pointer; white-space: nowrap;
+  }
+  button.secundario { background: #1f454e; }
+  button:active { transform: scale(.98); }
+  .resultados { margin-top: 8px; }
+  .resultados button {
+    display: block; width: 100%; text-align: left; margin-top: 6px;
+    background: #14333a; font-weight: 600;
+  }
+  .aviso { text-align: center; color: #f2c14e; font-size: 15px; margin: 18px 0; line-height: 1.55; }
+  .rodape { text-align: center; color: #5f7d77; font-size: 12px; margin-top: 28px; line-height: 1.6; }
+  .oculto { display: none !important; }
+</style>
+</head>
+<body>
+
+<h1>🎣 Barômetro do Dom</h1>
+<div class="sub">Pressão, clima e a hora do peixe — sem propaganda</div>
+
+<div class="local" id="local">Paço do Lumiar/MA</div>
+<div class="atualizado" id="atualizado">carregando…</div>
+
+<div class="pressao"><span class="num" id="num">----</span> <span class="un">hPa</span></div>
+<div class="tendencia" id="tendencia">lendo a pressão…</div>
+<div class="dois-numeros" id="doisNumeros"></div>
+
+<div class="peixe-box" id="peixeBox">
+  <!-- Peixinho desenhado em SVG, sem imagem externa -->
+  <svg class="peixe-svg" id="peixeSvg" viewBox="0 0 170 120" role="img" aria-label="Peixinho">
+    <g class="corpo-grupo">
+      <path class="cauda" d="M38 60 L10 34 Q20 60 10 86 Z" fill="#f97316"/>
+      <ellipse cx="82" cy="60" rx="52" ry="34" fill="#fb923c"/>
+      <path d="M62 32 Q82 14 104 32 Q82 40 62 32 Z" fill="#f97316"/>
+      <path d="M70 88 Q86 104 102 88 Q86 80 70 88 Z" fill="#f97316"/>
+      <path d="M52 34 Q44 60 52 86" stroke="#ea580c" stroke-width="5" fill="none" stroke-linecap="round"/>
+      <path d="M72 30 Q64 60 72 90" stroke="#ea580c" stroke-width="5" fill="none" stroke-linecap="round" opacity=".55"/>
+      <circle id="olhoAberto" cx="112" cy="50" r="6" fill="#1f2937"/>
+      <circle cx="114" cy="48" r="2" fill="#fff"/>
+      <path id="olhoFechado" d="M104 50 Q112 56 120 50" stroke="#1f2937" stroke-width="3.5" fill="none" stroke-linecap="round" class="oculto"/>
+      <ellipse cx="128" cy="66" rx="9" ry="7" fill="#7c2d12"/>
+      <path class="lingua oculto" id="lingua" d="M130 66 Q146 62 152 70 Q144 78 130 72 Z" fill="#f472b6"/>
+    </g>
+    <g id="isca" class="oculto">
+      <line x1="160" y1="6" x2="158" y2="52" stroke="#a9c6c0" stroke-width="1.6"/>
+      <circle cx="158" cy="58" r="6" fill="#ef4444"/>
+      <circle cx="158" cy="58" r="2.4" fill="#fff"/>
+    </g>
+    <text id="zzz" x="122" y="26" font-size="17" font-weight="700" fill="#7fd1c0" class="zzz oculto">z z z</text>
+  </svg>
+  <div class="peixe-titulo" id="peixeTitulo">🐟 Lendo a pressão…</div>
+  <div class="peixe-texto" id="peixeTexto"></div>
+</div>
+
+<div class="medidor-wrap" aria-hidden="true">
+  <svg viewBox="0 0 260 165">
+    <path d="M30 145 A105 105 0 0 1 230 145" fill="none" stroke="#1f454e" stroke-width="16" stroke-linecap="round"/>
+    <path d="M30 145 A105 105 0 0 1 86 57" fill="none" stroke="#38bdf8" stroke-width="16" stroke-linecap="round"/>
+    <path d="M174 57 A105 105 0 0 1 230 145" fill="none" stroke="#ef4444" stroke-width="16" stroke-linecap="round" opacity=".75"/>
+    <g id="marcas" font-size="13" fill="#8aa8a2" font-weight="700"></g>
+    <line id="agulha" x1="130" y1="145" x2="130" y2="58" stroke="#fff" stroke-width="5" stroke-linecap="round"
+          style="transform-origin:130px 145px; transition: transform 1.2s ease;"/>
+    <circle cx="130" cy="145" r="10" fill="#f97316"/>
+    <text x="130" y="164" text-anchor="middle" font-size="12" fill="#8aa8a2">980 · 1010 · 1040 hPa</text>
+  </svg>
+</div>
+
+<div class="grade">
+  <div class="cartao largo">
+    <div class="rotulo">⭐ Melhor janela de pesca</div>
+    <div class="valor" id="melhorJanela">—</div>
+    <div class="detalhe" id="melhorJanelaDetalhe"></div>
+  </div>
+  <div class="cartao"><div class="rotulo">🌡️ Temperatura</div><div class="valor" id="temp">—</div><div class="detalhe" id="sensacao"></div></div>
+  <div class="cartao"><div class="rotulo">🌧️ Chance de chuva</div><div class="valor" id="chuva">—</div><div class="detalhe">na próxima hora</div></div>
+  <div class="cartao"><div class="rotulo">💨 Vento</div><div class="valor" id="vento">—</div><div class="detalhe" id="rajada"></div></div>
+  <div class="cartao"><div class="rotulo">💧 Umidade</div><div class="valor" id="umidade">—</div><div class="detalhe" id="pressaoSuperficie"></div></div>
+</div>
+
+<h2>📈 Pressão: últimas 12h + previsão</h2>
+<canvas id="grafico" width="900" height="460"></canvas>
+<div class="legenda"><span id="legInicio"></span><span>▼ agora</span><span id="legFim"></span></div>
+
+<h2>📍 Trocar o ponto de pesca</h2>
+<div class="busca">
+  <input id="buscaCidade" type="text" placeholder="Nome da cidade… ex.: São José de Ribamar" autocomplete="off">
+  <button id="btnBuscar" type="button">Buscar</button>
+</div>
+<div class="busca">
+  <button id="btnGps" class="secundario" type="button" style="flex:1">📡 Usar meu GPS</button>
+  <button id="btnAtualizar" class="secundario" type="button" style="flex:1">🔄 Atualizar</button>
+</div>
+<div class="resultados" id="resultados"></div>
+
+<div class="aviso" id="aviso"></div>
+
+<div class="rodape">
+  Barômetro do Dom 🎣 · dados do Open-Meteo, atualizados a cada abertura<br>
+  Pressão caindo = bexiga natatória aliviada = peixe comendo.
+</div>
+
+<script>
+"use strict";
+
+// ---------- estado ----------
+var padrao = { nome: "Paço do Lumiar/MA", lat: -2.53255, lon: -44.16908 };
+var ponto = padrao;
+try {
+  var salvo = JSON.parse(localStorage.getItem("barometro_dom_ponto") || "null");
+  if (salvo && typeof salvo.lat === "number" && typeof salvo.lon === "number") ponto = salvo;
+} catch (e) { /* sem localStorage, segue no padrão */ }
+
+var $ = function (id) { return document.getElementById(id); };
+
+function fmt(v, casas) {
+  if (v === null || v === undefined || isNaN(v)) return "—";
+  return Number(v).toFixed(casas === undefined ? 1 : casas).replace(".", ",");
+}
+function horaDe(iso) {
+  // "2026-12-19T11:00" -> "11h"
+  var h = iso.slice(11, 13);
+  return h.replace(/^0/, "") + "h";
+}
+function diaHoraDe(iso) {
+  var dia = iso.slice(8, 10) + "/" + iso.slice(5, 7);
+  return dia + " às " + horaDe(iso);
+}
+
+// ---------- cor conforme a queda ----------
+var paradas = [
+  { queda: 0.00, cor: [56, 189, 248] },   // azul (paz)
+  { queda: 0.20, cor: [34, 197, 94] },    // verde
+  { queda: 0.45, cor: [234, 179, 8] },    // amarelo
+  { queda: 0.70, cor: [249, 115, 22] },   // laranja
+  { queda: 1.00, cor: [239, 68, 68] }     // vermelho (queda abrupta)
+];
+function corDaQueda(queda) {
+  if (queda <= paradas[0].queda) return paradas[0].cor;
+  for (var i = 1; i < paradas.length; i++) {
+    if (queda <= paradas[i].queda) {
+      var a = paradas[i - 1], b = paradas[i];
+      var t = (queda - a.queda) / (b.queda - a.queda);
+      return [0, 1, 2].map(function (k) { return Math.round(a.cor[k] + (b.cor[k] - a.cor[k]) * t); });
+    }
+  }
+  return paradas[paradas.length - 1].cor;
+}
+
+// ---------- medidor analógico ----------
+(function marcas() {
+  var g = $("marcas"), ns = "http://www.w3.org/2000/svg";
+  [980, 995, 1010, 1025, 1040].forEach(function (p) {
+    var ang = Math.PI * (1 - (p - 980) / 60);
+    var x = 130 + 86 * Math.cos(ang), y = 145 - 86 * Math.sin(ang);
+    var t = document.createElementNS(ns, "text");
+    t.setAttribute("x", x); t.setAttribute("y", y + 4);
+    t.setAttribute("text-anchor", "middle");
+    t.textContent = p;
+    g.appendChild(t);
+  });
+})();
+function moverAgulha(pressao) {
+  var p = Math.max(980, Math.min(1040, pressao));
+  var graus = -90 + ((p - 980) / 60) * 180;
+  $("agulha").style.transform = "rotate(" + graus + "deg)";
+}
+
+// ---------- gráfico ----------
+function desenharGrafico(tempos, valores, idxAgora) {
+  var cv = $("grafico"), ctx = cv.getContext("2d");
+  var W = cv.width, H = cv.height, padL = 74, padR = 24, padT = 34, padB = 46;
+  ctx.clearRect(0, 0, W, H);
+  var validos = valores.filter(function (v) { return v !== null && !isNaN(v); });
+  if (validos.length < 2) return;
+  var min = Math.min.apply(null, validos), max = Math.max.apply(null, validos);
+  if (max - min < 3) { var m = (max + min) / 2; min = m - 1.5; max = m + 1.5; }
+  var x = function (i) { return padL + (W - padL - padR) * i / (valores.length - 1); };
+  var y = function (v) { return padT + (H - padT - padB) * (1 - (v - min) / (max - min)); };
+
+  // grade + rótulos de pressão
+  ctx.font = "24px system-ui"; ctx.fillStyle = "#8aa8a2";
+  [max, (max + min) / 2, min].forEach(function (v) {
+    ctx.strokeStyle = "rgba(127,209,192,.14)"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(padL, y(v)); ctx.lineTo(W - padR, y(v)); ctx.stroke();
+    ctx.fillText(fmt(v, 0), 8, y(v) + 8);
+  });
+
+  // área sob a curva
+  ctx.beginPath();
+  valores.forEach(function (v, i) { i === 0 ? ctx.moveTo(x(i), y(v)) : ctx.lineTo(x(i), y(v)); });
+  ctx.lineTo(x(valores.length - 1), H - padB); ctx.lineTo(x(0), H - padB); ctx.closePath();
+  ctx.fillStyle = "rgba(45,212,191,.13)"; ctx.fill();
+
+  // passado sólido, previsão tracejada
+  function trecho(de, ate, tracejado) {
+    ctx.beginPath();
+    ctx.setLineDash(tracejado ? [10, 8] : []);
+    ctx.strokeStyle = tracejado ? "#f2c14e" : "#2dd4bf";
+    ctx.lineWidth = 5; ctx.lineJoin = "round";
+    for (var i = de; i <= ate; i++) {
+      if (valores[i] === null) continue;
+      i === de ? ctx.moveTo(x(i), y(valores[i])) : ctx.lineTo(x(i), y(valores[i]));
+    }
+    ctx.stroke(); ctx.setLineDash([]);
+  }
+  trecho(0, idxAgora, false);
+  trecho(idxAgora, valores.length - 1, true);
+
+  // marcador do agora
+  ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(x(idxAgora), padT - 8); ctx.lineTo(x(idxAgora), H - padB); ctx.stroke();
+  ctx.beginPath(); ctx.arc(x(idxAgora), y(valores[idxAgora]), 9, 0, Math.PI * 2);
+  ctx.fillStyle = "#fff"; ctx.fill();
+
+  // horas no eixo
+  ctx.fillStyle = "#8aa8a2"; ctx.font = "22px system-ui";
+  for (var i = 0; i < tempos.length; i += 6) {
+    ctx.fillText(horaDe(tempos[i]), x(i) - 18, H - 12);
+  }
+  $("legInicio").textContent = diaHoraDe(tempos[0]);
+  $("legFim").textContent = diaHoraDe(tempos[tempos.length - 1]);
+}
+
+// ---------- peixinho e veredito ----------
+function mostrarPeixe(estado, titulo, texto) {
+  var svg = $("peixeSvg");
+  svg.classList.remove("animado", "dormindo");
+  $("lingua").classList.add("oculto");
+  $("isca").classList.add("oculto");
+  $("zzz").classList.add("oculto");
+  $("olhoAberto").classList.remove("oculto");
+  $("olhoFechado").classList.add("oculto");
+  $("peixeBox").className = "peixe-box";
+  if (estado === "comendo" || estado === "maximo") {
+    svg.classList.add("animado");
+    $("lingua").classList.remove("oculto");
+    $("isca").classList.remove("oculto");
+    $("peixeBox").classList.add(estado === "maximo" ? "otimo" : "bom");
+  } else if (estado === "acordando") {
+    svg.classList.add("animado");
+    $("peixeBox").classList.add("bom");
+  } else if (estado === "dormindo") {
+    svg.classList.add("dormindo");
+    $("zzz").classList.remove("oculto");
+    $("olhoAberto").classList.add("oculto");
+    $("olhoFechado").classList.remove("oculto");
+    $("peixeBox").classList.add("ruim");
+  }
+  $("peixeTitulo").textContent = titulo;
+  $("peixeTexto").textContent = texto;
+}
+
+// ---------- dados ----------
+function urlPrevisao() {
+  return "https://api.open-meteo.com/v1/forecast?latitude=" + ponto.lat +
+    "&longitude=" + ponto.lon +
+    "&current=pressure_msl,surface_pressure,temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m" +
+    "&hourly=pressure_msl,surface_pressure,temperature_2m,precipitation_probability" +
+    "&past_days=1&forecast_days=2&timezone=America%2FSao_Paulo";
+}
+
+function carregar() {
+  $("aviso").textContent = "";
+  $("local").textContent = ponto.nome;
+  $("atualizado").textContent = "atualizando…";
+  fetch(urlPrevisao())
+    .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    .then(mostrar)
+    .catch(function (e) {
+      $("atualizado").textContent = "";
+      $("aviso").textContent = "Não consegui buscar a pressão agora (" + e.message + "). Confere a internet e toca em Atualizar.";
+    });
+}
+
+function mostrar(d) {
+  var atual = d.current, h = d.hourly;
+  var pressao = atual.pressure_msl;
+
+  // índice da hora atual na série horária
+  var agoraIso = atual.time.slice(0, 13); // "2026-12-19T11"
+  var idx = h.time.findIndex(function (t) { return t.slice(0, 13) === agoraIso; });
+  if (idx < 0) idx = 24;
+
+  // taxas de queda (hPa/hora, positivo = caindo)
+  function taxa(de, ate) {
+    if (de < 0 || ate >= h.pressure_msl.length || ate <= de) return 0;
+    return (h.pressure_msl[de] - h.pressure_msl[ate]) / (ate - de);
+  }
+  var quedaAtual = taxa(idx - 3, idx);          // últimas 3h
+  var quedaPrevista = taxa(idx, idx + 3);       // próximas 3h (previsão)
+  var quedaRef = Math.max(quedaAtual, quedaPrevista, 0);
+
+  // digitalzão colorido
+  var cor = corDaQueda(quedaRef);
+  var numEl = $("num");
+  numEl.textContent = fmt(pressao, 1);
+  numEl.style.color = "rgb(" + cor.join(",") + ")";
+  numEl.style.textShadow = "0 0 34px rgba(" + cor.join(",") + ",.45)";
+  moverAgulha(pressao);
+
+  var delta3h = (idx >= 3) ? pressao - h.pressure_msl[idx - 3] : 0;
+  var seta = delta3h <= -0.5 ? "⬇️ caindo" : delta3h >= 0.5 ? "⬆️ subindo" : "➡️ estável";
+  $("tendencia").textContent = seta + " · " + (delta3h > 0 ? "+" : "") + fmt(delta3h, 1) + " hPa nas últimas 3h";
+  $("atualizado").textContent = "atualizado às " + atual.time.slice(11, 16) + " · fonte Open-Meteo";
+  $("doisNumeros").innerHTML =
+    "<b>" + fmt(pressao, 1) + " hPa</b> no nível do mar (o número dos sites) · " +
+    "<b>" + fmt(atual.surface_pressure, 1) + " hPa</b> na superfície (o número do sensor do celular).<br>" +
+    "A diferença é a altitude do lugar — o que manda na pesca é a <b>tendência</b>: caindo, peixe come.";
+
+  // peixinho + veredito
+  if (quedaAtual >= 0.85) {
+    mostrarPeixe("maximo", "🔥 É A HORA DO PEIXE!",
+      "Pressão despencando (" + fmt(quedaAtual, 2) + " hPa/h). Bexiga natatória aliviada, peixe de língua de fora. Janela aberta, vai pescar!");
+  } else if (quedaAtual >= 0.5) {
+    mostrarPeixe("comendo", "🐟 Hora do peixe!",
+      "Pressão caindo forte (" + fmt(quedaAtual, 2) + " hPa/h). O peixe acordou e tá querendo comer a isca.");
+  } else if (quedaPrevista >= 0.85) {
+    mostrarPeixe("maximo", "🔥 Hora do peixe chegando! (previsão)",
+      "Previsão de queda abrupta nas próximas 3h (" + fmt(quedaPrevista, 2) + " hPa/h). Prepara a tralha que a janela vai abrir.");
+  } else if (quedaPrevista >= 0.5) {
+    mostrarPeixe("comendo", "🐟 Hora do peixe chegando! (previsão)",
+      "Previsão de queda forte nas próximas 3h (" + fmt(quedaPrevista, 2) + " hPa/h). Fica de olho, a janela tá abrindo.");
+  } else if (quedaAtual >= 0.2 || quedaPrevista >= 0.2) {
+    mostrarPeixe("acordando", "🐟 Peixe acordando…",
+      "Pressão caindo devagar. O peixe tá saindo do fundo, janela abrindo aos poucos.");
+  } else if (delta3h >= 0.5) {
+    mostrarPeixe("dormindo", "😴 Peixe manhoso, janela fechada",
+      "Pressão subindo aperta a bexiga natatória e o peixe fecha a boca. Espera a pressão virar pra baixo.");
+  } else {
+    mostrarPeixe("dormindo", "🐟 Peixe quietinho",
+      "Pressão estável, peixe no ritmo normal, sem pressa de comer. A melhor hora é quando ela começar a cair.");
+  }
+
+  // melhor janela nas próximas 24h: maior queda em 3h
+  var melhor = null;
+  for (var i = idx; i + 3 < h.time.length && i < idx + 24; i++) {
+    var q = taxa(i, i + 3);
+    if (!melhor || q > melhor.queda) melhor = { inicio: i, queda: q };
+  }
+  if (melhor && melhor.queda > 0.05) {
+    $("melhorJanela").textContent = diaHoraDe(h.time[melhor.inicio]) + " → " + horaDe(h.time[melhor.inicio + 3]);
+    $("melhorJanelaDetalhe").textContent =
+      "Maior queda prevista: " + fmt(melhor.queda * 3, 1) + " hPa em 3h (" + fmt(melhor.queda, 2) +
+      " hPa/h). Chega um pouco antes pra pegar a janela abrindo.";
+  } else {
+    $("melhorJanela").textContent = "Sem queda forte prevista";
+    $("melhorJanelaDetalhe").textContent = "Pressão estável ou subindo nas próximas 24h. Dia de paciência — ou de esperar a virada.";
+  }
+
+  // condições secundárias
+  $("temp").textContent = fmt(atual.temperature_2m, 0) + "°C";
+  $("sensacao").textContent = "sensação de " + fmt(atual.apparent_temperature, 0) + "°C";
+  var chuva = h.precipitation_probability[Math.min(idx + 1, h.precipitation_probability.length - 1)];
+  $("chuva").textContent = (chuva === null || chuva === undefined) ? "—" : Math.round(chuva) + "%";
+  var rumos = ["N", "NE", "L", "SE", "S", "SO", "O", "NO"];
+  var rumo = rumos[Math.round(atual.wind_direction_10m / 45) % 8];
+  $("vento").textContent = fmt(atual.wind_speed_10m, 0) + " km/h " + rumo;
+  $("rajada").textContent = "rajadas de " + fmt(atual.wind_gusts_10m, 0) + " km/h";
+  $("umidade").textContent = Math.round(atual.relative_humidity_2m) + "%";
+  $("pressaoSuperficie").textContent = "superfície: " + fmt(atual.surface_pressure, 1) + " hPa";
+
+  // gráfico: -12h até +18h
+  var de = Math.max(0, idx - 12), ate = Math.min(h.time.length - 1, idx + 18);
+  desenharGrafico(h.time.slice(de, ate + 1), h.pressure_msl.slice(de, ate + 1), idx - de);
+}
+
+// ---------- trocar o ponto ----------
+function definirPonto(nome, lat, lon) {
+  ponto = { nome: nome, lat: lat, lon: lon };
+  try { localStorage.setItem("barometro_dom_ponto", JSON.stringify(ponto)); } catch (e) {}
+  $("resultados").innerHTML = "";
+  carregar();
+}
+
+$("btnBuscar").addEventListener("click", buscarCidade);
+$("buscaCidade").addEventListener("keydown", function (e) { if (e.key === "Enter") buscarCidade(); });
+
+function buscarCidade() {
+  var nome = $("buscaCidade").value.trim();
+  if (!nome) return;
+  $("resultados").innerHTML = "";
+  $("aviso").textContent = "procurando " + nome + "…";
+  fetch("https://geocoding-api.open-meteo.com/v1/search?name=" + encodeURIComponent(nome) +
+        "&count=5&language=pt&format=json")
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      $("aviso").textContent = "";
+      var lista = d.results || [];
+      if (!lista.length) { $("aviso").textContent = "Não achei essa cidade. Confere o nome e tenta de novo."; return; }
+      lista.forEach(function (c) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.textContent = "📍 " + c.name + (c.admin1 ? " · " + c.admin1 : "") + (c.country ? " · " + c.country : "");
+        b.addEventListener("click", function () {
+          definirPonto(c.name + (c.admin1 ? "/" + c.admin1 : ""), c.latitude, c.longitude);
+        });
+        $("resultados").appendChild(b);
+      });
+    })
+    .catch(function () { $("aviso").textContent = "Busca falhou. Confere a internet e tenta de novo."; });
+}
+
+$("btnGps").addEventListener("click", function () {
+  if (!navigator.geolocation) { $("aviso").textContent = "Este navegador não tem GPS."; return; }
+  $("aviso").textContent = "pegando tua localização…";
+  navigator.geolocation.getCurrentPosition(
+    function (pos) {
+      $("aviso").textContent = "";
+      definirPonto("Meu ponto de pesca 📍", pos.coords.latitude, pos.coords.longitude);
+    },
+    function () { $("aviso").textContent = "Não consegui o GPS. Libera a localização no navegador ou busca a cidade."; },
+    { timeout: 12000 }
+  );
+});
+
+$("btnAtualizar").addEventListener("click", carregar);
+
+// ---------- PWA ----------
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("sw.js").catch(function () { /* sem SW, funciona igual */ });
+  });
+}
+
+carregar();
+setInterval(carregar, 15 * 60 * 1000); // atualiza a cada 15 min com a página aberta
+</script>
+</body>
+</html>
