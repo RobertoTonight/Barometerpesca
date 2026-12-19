@@ -20,6 +20,10 @@ Novidades (pedido do grupo de pesca):
   4,9 min e o de altura ficou em 0,09 m. Fora da região, modelo puro com aviso.
   Pra navegação, confere a tábua oficial da Marinha.
   Ponto longe do mar mostra aviso em vez de inventar maré.
+- **🧭 Reloginho com escala curta** — o medidor analógico vai de 990 a 1015 hPa
+  (marcas a cada 5), a faixa onde a pressão daqui vive: uma quedinha de poucos
+  hPa já mexe a agulha de verdade, em vez de sumir numa escala 980–1040.
+  Fora da faixa, a agulha encosta na ponta.
 - **🔄 Atualização ao abrir** — abrir o app instalado já entra na versão nova:
   a página força a checagem do service worker a cada abertura e recarrega uma
   vez quando a versão nova assume (sem fechar/abrir de novo).
@@ -44,7 +48,7 @@ Ponto padrão: Paço do Lumiar/MA. Dá pra trocar por busca de cidade ou GPS
 
 Pra atualizar depois: edita o arquivo no GitHub (ou envia de novo) que a Vercel
 publica sozinha. Se mexer no `index.html`, troca o nome do cache no `sw.js`
-(ex.: `barometro-do-pescador-v4` → `v5`) pra quem instalou receber a versão nova
+(ex.: `barometro-do-pescador-v5` → `v6`) pra quem instalou receber a versão nova
 já na próxima abertura.
 
 ## Alternativa rápida (sem GitHub)

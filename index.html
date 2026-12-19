@@ -162,7 +162,7 @@
     <line id="agulha" x1="130" y1="145" x2="130" y2="58" stroke="#fff" stroke-width="5" stroke-linecap="round"
           style="transform-origin:130px 145px; transition: transform 1.2s ease;"/>
     <circle cx="130" cy="145" r="10" fill="#f97316"/>
-    <text x="130" y="164" text-anchor="middle" font-size="12" fill="#8aa8a2">980 · 1010 · 1040 hPa</text>
+    <text x="130" y="164" text-anchor="middle" font-size="12" fill="#8aa8a2">990 · 1002,5 · 1015 hPa</text>
   </svg>
 </div>
 
@@ -278,10 +278,13 @@ function corDaQueda(queda) {
 }
 
 // ---------- medidor analógico ----------
+// Escala curta de propósito (990–1015 hPa): é a faixa onde a pressão
+// daqui vive, então uma quedinha de poucos hPa já mexe a agulha de verdade.
+var MEDIDOR_MIN = 990, MEDIDOR_MAX = 1015;
 (function marcas() {
   var g = $("marcas"), ns = "http://www.w3.org/2000/svg";
-  [980, 995, 1010, 1025, 1040].forEach(function (p) {
-    var ang = Math.PI * (1 - (p - 980) / 60);
+  [990, 995, 1000, 1005, 1010, 1015].forEach(function (p) {
+    var ang = Math.PI * (1 - (p - MEDIDOR_MIN) / (MEDIDOR_MAX - MEDIDOR_MIN));
     var x = 130 + 86 * Math.cos(ang), y = 145 - 86 * Math.sin(ang);
     var t = document.createElementNS(ns, "text");
     t.setAttribute("x", x); t.setAttribute("y", y + 4);
@@ -291,8 +294,9 @@ function corDaQueda(queda) {
   });
 })();
 function moverAgulha(pressao) {
-  var p = Math.max(980, Math.min(1040, pressao));
-  var graus = -90 + ((p - 980) / 60) * 180;
+  // clamp nas pontas: fora de 990–1015 a agulha encosta no fim da escala
+  var p = Math.max(MEDIDOR_MIN, Math.min(MEDIDOR_MAX, pressao));
+  var graus = -90 + ((p - MEDIDOR_MIN) / (MEDIDOR_MAX - MEDIDOR_MIN)) * 180;
   $("agulha").style.transform = "rotate(" + graus + "deg)";
 }
 
