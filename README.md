@@ -19,7 +19,11 @@ Novidades (pedido do grupo de pesca):
   em 35 extremos de 18–26/12/2026: erro médio de horário caiu de 34,5 pra
   4,9 min e o de altura ficou em 0,09 m. Fora da região, modelo puro com aviso.
   Pra navegação, confere a tábua oficial da Marinha.
-  Ponto longe do mar mostra aviso em vez de inventar maré.
+  Se o ponto salvo cair numa célula de terra do modelo (sem maré), o app
+  busca a maré num ponto costeiro próximo (na Grande São Luís, o ponto de
+  referência da costa; em outro lugar, anéis de até ~40 km ao redor) e a
+  calibração/nota seguem o ponto realmente usado. "Sem maré" só pra
+  interior de verdade (ex.: Brasília), nomeando o ponto atual.
 - **🧭 Reloginho com escala curta** — o medidor analógico vai de 990 a 1015 hPa
   (marcas a cada 5), a faixa onde a pressão daqui vive: uma quedinha de poucos
   hPa já mexe a agulha de verdade, em vez de sumir numa escala 980–1040.
@@ -48,7 +52,7 @@ Ponto padrão: Paço do Lumiar/MA. Dá pra trocar por busca de cidade ou GPS
 
 Pra atualizar depois: edita o arquivo no GitHub (ou envia de novo) que a Vercel
 publica sozinha. Se mexer no `index.html`, troca o nome do cache no `sw.js`
-(ex.: `barometro-do-pescador-v5` → `v6`) pra quem instalou receber a versão nova
+(ex.: `barometro-do-pescador-v6` → `v7`) pra quem instalou receber a versão nova
 já na próxima abertura.
 
 ## Alternativa rápida (sem GitHub)

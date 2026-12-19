@@ -238,7 +238,11 @@ var padrao = { nome: "Paço do Lumiar/MA", lat: -2.53255, lon: -44.16908 };
 var ponto = padrao;
 try {
   var salvo = JSON.parse(localStorage.getItem("barometro_dom_ponto") || "null");
-  if (salvo && typeof salvo.lat === "number" && typeof salvo.lon === "number") ponto = salvo;
+  if (salvo && isFinite(salvo.lat) && isFinite(salvo.lon) &&
+      Math.abs(salvo.lat) <= 90 && Math.abs(salvo.lon) <= 180) {
+    ponto = { nome: typeof salvo.nome === "string" && salvo.nome ? salvo.nome : padrao.nome,
+              lat: salvo.lat, lon: salvo.lon };
+  }
 } catch (e) { /* sem localStorage, segue no padrão */ }
 
 var $ = function (id) { return document.getElementById(id); };
@@ -587,15 +591,23 @@ function mostrarLua() {
 //   altura:  tábua (régua BMI) ≈ 1,176 × modelo (nível médio) + 2,80
 //            (erro médio 0,09 m, máx. 0,20 m; só offset daria 0,37 m)
 var CALIB_MARE = { atrasoMin: 33, escala: 1.176, offset: 2.80 };
-function naGrandeSaoLuis() {
+function naGrandeSaoLuis(lat, lon) {
   // São Luís, Paço do Lumiar, São José de Ribamar, Raposa, Alcântara e litorânea
-  return ponto.lat >= -2.85 && ponto.lat <= -2.20 &&
-         ponto.lon >= -44.55 && ponto.lon <= -43.85;
+  if (lat === undefined) { lat = ponto.lat; lon = ponto.lon; }
+  return lat >= -2.85 && lat <= -2.20 && lon >= -44.55 && lon <= -43.85;
 }
-function calibrarMare(valores) {
+function pertoGrandeSaoLuis(lat, lon) {
+  // Caixa maior: quem está aqui mas caiu numa célula de terra do modelo
+  // (sem maré) usa o ponto costeiro de referência em vez de ficar sem tábua.
+  return lat >= -3.05 && lat <= -2.00 && lon >= -44.75 && lon <= -43.65;
+}
+// Grade costeira conhecida do modelo (a mesma que responde por Paço do Lumiar)
+var MARE_REF_GRANDE_SL = { lat: -2.625, lon: -44.042 };
+function calibrarMare(valores, lat, lon) {
   // Atrasa a curva (valor de agora = modelo de 33 min atrás, interpolado)
-  // e converte a altura pra régua da tábua. Fora da região, devolve cru.
-  if (!naGrandeSaoLuis()) return valores;
+  // e converte a altura pra régua da tábua. A calibração segue o ponto
+  // realmente usado pra maré; fora da região, devolve cru.
+  if (!naGrandeSaoLuis(lat, lon)) return valores;
   var atrasoH = CALIB_MARE.atrasoMin / 60;
   return valores.map(function (v, i) {
     if (v === null || isNaN(v)) return v;
@@ -609,10 +621,20 @@ function calibrarMare(valores) {
   });
 }
 
-function urlMare() {
-  return "https://marine-api.open-meteo.com/v1/marine?latitude=" + ponto.lat +
-    "&longitude=" + ponto.lon +
+function urlMare(lat, lon) {
+  return "https://marine-api.open-meteo.com/v1/marine?latitude=" + lat +
+    "&longitude=" + lon +
     "&hourly=sea_level_height_msl&past_days=1&forecast_days=3&timezone=America%2FSao_Paulo";
+}
+function validosMare(d) {
+  var v = d && d.hourly && d.hourly.sea_level_height_msl;
+  if (!v) return 0;
+  return v.filter(function (x) { return x !== null && !isNaN(x); }).length;
+}
+function buscarMare(lat, lon) {
+  return fetch(urlMare(lat, lon))
+    .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    .then(function (d) { return { d: d, lat: lat, lon: lon, validos: validosMare(d) }; });
 }
 
 // "agora" no fuso da série (America/Sao_Paulo), pra casar com os horários da API
@@ -699,31 +721,69 @@ function desenharMare(tempos, valores, posAgora) {
 }
 
 function carregarMare() {
-  fetch(urlMare())
-    .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
-    .then(mostrarMare)
+  // Primeiro o ponto de pesca. Se o modelo não cobre ele (célula de terra),
+  // procura maré num ponto costeiro próximo em vez de mostrar "sem maré":
+  // na/perto da Grande São Luís, o ponto de referência da costa; em outro
+  // lugar, anéis ao redor (até ~40 km). "Sem maré" só pra interior de verdade.
+  buscarMare(ponto.lat, ponto.lon)
+    .then(function (res) {
+      if (res.validos >= 12) { mostrarMare(res.d, res.lat, res.lon, false); return null; }
+      var tentativas = [];
+      if (pertoGrandeSaoLuis(ponto.lat, ponto.lon)) {
+        tentativas.push([MARE_REF_GRANDE_SL]);
+      }
+      [0.07, 0.14, 0.24, 0.36].forEach(function (passo) {
+        var anel = [];
+        for (var k = 0; k < 8; k++) {
+          var ang = k * Math.PI / 4;
+          anel.push({ lat: ponto.lat + passo * Math.sin(ang),
+                      lon: ponto.lon + passo * Math.cos(ang) });
+        }
+        tentativas.push(anel);
+      });
+      var tentar = function (i) {
+        if (i >= tentativas.length) { mostrarMare(res.d, res.lat, res.lon, false); return null; }
+        return Promise.all(tentativas[i].map(function (c) {
+          return buscarMare(c.lat, c.lon).catch(function () { return null; });
+        })).then(function (resultados) {
+          var bom = null;
+          resultados.forEach(function (r) { if (!bom && r && r.validos >= 12) bom = r; });
+          if (bom) { mostrarMare(bom.d, bom.lat, bom.lon, true); return null; }
+          return tentar(i + 1);
+        });
+      };
+      return tentar(0);
+    })
     .catch(function () {
       $("mareEstado").textContent = "🌊 Maré indisponível agora";
       $("mareDetalhe").textContent = "Não consegui buscar a maré. Confere a internet e toca em Atualizar.";
     });
 }
 
-function mostrarMare(d) {
-  var tempos = d.hourly.time, valores = calibrarMare(d.hourly.sea_level_height_msl);
-  $("mareNota").textContent = naGrandeSaoLuis()
+function mostrarMare(d, latMare, lonMare, usouReferencia) {
+  // latMare/lonMare = ponto realmente usado pra maré (pode ser o costeiro de
+  // referência); calibração e nota seguem ele, não o ponto salvo.
+  var tempos = d.hourly.time, valores = calibrarMare(d.hourly.sea_level_height_msl, latMare, lonMare);
+  var referencia = usouReferencia
+    ? " O ponto de pesca caiu fora da cobertura do modelo, então a maré é do " +
+      "ponto costeiro próximo."
+    : "";
+  $("mareNota").textContent = naGrandeSaoLuis(latMare, lonMare)
     ? "Estimativa do modelo Open-Meteo Marine calibrada pela tábua de marés de " +
       "São Luís pra Grande São Luís (São Luís, Paço do Lumiar, São José de " +
       "Ribamar, Raposa e litorânea): horário e altura ajustados pra bater com " +
-      "a tábua. Pra navegação, confere a tábua oficial da Marinha."
+      "a tábua." + referencia + " Pra navegação, confere a tábua oficial da Marinha."
     : "Estimativa do modelo Open-Meteo Marine pro ponto de pesca, com altura em " +
       "relação ao nível médio do mar (não é o zero da tábua oficial) e sem a " +
-      "calibração da Grande São Luís. Horário e altura podem variar conforme o " +
-      "local exato — pra navegação, confere a tábua oficial da Marinha.";
+      "calibração da Grande São Luís." + referencia + " Horário e altura podem " +
+      "variar conforme o local exato — pra navegação, confere a tábua oficial da Marinha.";
   var validos = valores.filter(function (v) { return v !== null && !isNaN(v); });
   if (validos.length < 12) {
     $("mareEstado").textContent = "🌊 Sem maré neste ponto";
-    $("mareDetalhe").textContent = "O modelo de maré não cobre este lugar (longe do mar?). " +
-      "Busca uma cidade da costa ou usa o GPS na beira da praia.";
+    $("mareDetalhe").textContent = "O modelo de maré não cobre o ponto atual (" +
+      ponto.nome + "), mesmo procurando na costa perto dele — longe do mar? " +
+      "Confere o ponto no topo da tela; se estiver errado, busca a cidade da " +
+      "costa ou usa o GPS na beira da praia.";
     $("mareLista").innerHTML = "";
     desenharMare([], [], -1);
     $("mareLegInicio").textContent = ""; $("mareLegFim").textContent = "";
@@ -743,7 +803,7 @@ function mostrarMare(d) {
   // Tabela: extremos do modelo cru deslocados/convertidos (mais preciso que
   // detectar pico na curva interpolada). Curva/estado usam a série calibrada.
   var extremos = extremosMare(tempos, d.hourly.sea_level_height_msl);
-  if (naGrandeSaoLuis()) {
+  if (naGrandeSaoLuis(latMare, lonMare)) {
     extremos = extremos.map(function (e) {
       return { alta: e.alta, minutosSerie: e.minutosSerie + CALIB_MARE.atrasoMin,
                altura: CALIB_MARE.escala * e.altura + CALIB_MARE.offset, data: e.data };
