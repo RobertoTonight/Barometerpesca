@@ -1,10 +1,23 @@
-# 🎣 Barômetro do Dom
+# 🎣 Barômetro do Pescador
 
 Web app de pressão atmosférica pra pescaria: digitalzão que muda de cor conforme a
 queda da pressão, peixinho de língua de fora na hora do peixe, gráfico das últimas
 12h + previsão, melhor janela de pesca, temperatura, vento e chuva.
 Sem propaganda, sem rastreamento. Dados do [Open-Meteo](https://open-meteo.com)
 (grátis, sem chave), buscados direto do navegador.
+
+Novidades (pedido do grupo de pesca):
+
+- **🌊 Tábua de marés** — maré enchendo/vazando agora, horários e alturas da maré
+  alta e baixa de hoje e amanhã, amplitude do dia e curva do dia com marcador do
+  agora. Fonte: Open-Meteo Marine (`sea_level_height_msl`, grátis, sem chave).
+  É estimativa de modelo, com altura em relação ao nível médio do mar — não é o
+  zero da tábua oficial da Marinha; pra navegação, confere a tábua oficial.
+  Ponto longe do mar mostra aviso em vez de inventar maré.
+- **🌙 Fases da lua** — fase de hoje desenhada com a sombra certa, % iluminada,
+  idade da lua, próximas datas de lua cheia e nova, calculadas no próprio aparelho
+  (sem API). Com a leitura do pescador: lua cheia/nova = maré de sizígia (grande),
+  quarto de lua = quadratura (maré morta).
 
 Ponto padrão: Paço do Lumiar/MA. Dá pra trocar por busca de cidade ou GPS
 (fica salvo no aparelho de quem abre).
@@ -22,7 +35,7 @@ Ponto padrão: Paço do Lumiar/MA. Dá pra trocar por busca de cidade ou GPS
 
 Pra atualizar depois: edita o arquivo no GitHub (ou envia de novo) que a Vercel
 publica sozinha. Se mexer no `index.html`, troca o nome do cache no `sw.js`
-(`barometro-do-dom-v1` → `v2`) pra quem instalou receber a versão nova.
+(ex.: `barometro-do-pescador-v2` → `v3`) pra quem instalou receber a versão nova.
 
 ## Alternativa rápida (sem GitHub)
 

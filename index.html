@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#0d1b1e">
-<meta name="description" content="Barômetro do Dom: pressão atmosférica, tendência e a hora do peixe. Sem propaganda.">
-<title>Barômetro do Dom 🎣</title>
+<meta name="description" content="Barômetro do Pescador: pressão atmosférica, tábua de marés, fases da lua e a hora do peixe. Sem propaganda.">
+<title>Barômetro do Pescador 🎣</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <style>
@@ -69,6 +69,29 @@
   canvas { width: 100%; height: 230px; background: #10262b; border-radius: 14px; display: block; }
   .legenda { display: flex; justify-content: space-between; color: #8aa8a2; font-size: 12px; margin-top: 6px; }
 
+  .mare-box, .lua-box { background: #122b31; border-radius: 18px; padding: 16px 14px; }
+  .mare-estado { font-size: 23px; font-weight: 800; text-align: center; }
+  .mare-detalhe { font-size: 15px; color: #d7e8e4; text-align: center; margin-top: 4px; line-height: 1.55; }
+  .mare-dia { font-size: 13px; color: #8aa8a2; text-transform: uppercase; letter-spacing: .06em; margin: 14px 0 4px; }
+  .mare-linha {
+    display: flex; justify-content: space-between; align-items: baseline;
+    padding: 8px 2px; border-bottom: 1px solid rgba(127,209,192,.14); font-size: 18px;
+  }
+  .mare-linha:last-child { border-bottom: 0; }
+  .mare-linha .tipo { font-weight: 700; }
+  .mare-linha .quando { font-variant-numeric: tabular-nums; font-weight: 800; }
+  .mare-linha .altura { color: #a9c6c0; font-size: 15px; min-width: 74px; text-align: right; }
+  .mare-nota { font-size: 12.5px; color: #8aa8a2; line-height: 1.55; margin-top: 12px; }
+  #graficoMare { height: 200px; margin-top: 12px; }
+
+  .lua-flex { display: flex; gap: 16px; align-items: center; }
+  .lua-svg { width: 118px; height: 118px; flex: 0 0 auto; filter: drop-shadow(0 0 16px rgba(253,230,138,.35)); }
+  .lua-nome { font-size: 24px; font-weight: 800; }
+  .lua-detalhe { font-size: 15px; color: #d7e8e4; line-height: 1.6; margin-top: 2px; }
+  .lua-leitura { font-size: 15.5px; line-height: 1.6; margin-top: 12px; }
+  .lua-leitura b { color: #7fd1c0; }
+  @media (max-width: 400px) { .lua-svg { width: 92px; height: 92px; } .lua-nome { font-size: 21px; } }
+
   .busca { display: flex; gap: 8px; margin-top: 10px; }
   .busca input {
     flex: 1; min-width: 0; padding: 13px 14px; font-size: 16px; border-radius: 12px;
@@ -93,8 +116,8 @@
 </head>
 <body>
 
-<h1>🎣 Barômetro do Dom</h1>
-<div class="sub">Pressão, clima e a hora do peixe — sem propaganda</div>
+<h1>🎣 Barômetro do Pescador</h1>
+<div class="sub">Pressão, maré, lua e a hora do peixe — sem propaganda</div>
 
 <div class="local" id="local">Paço do Lumiar/MA</div>
 <div class="atualizado" id="atualizado">carregando…</div>
@@ -159,6 +182,35 @@
 <canvas id="grafico" width="900" height="460"></canvas>
 <div class="legenda"><span id="legInicio"></span><span>▼ agora</span><span id="legFim"></span></div>
 
+<h2>🌊 Tábua de marés</h2>
+<div class="mare-box">
+  <div class="mare-estado" id="mareEstado">lendo a maré…</div>
+  <div class="mare-detalhe" id="mareDetalhe"></div>
+  <div id="mareLista"></div>
+  <canvas id="graficoMare" width="900" height="400"></canvas>
+  <div class="legenda"><span id="mareLegInicio"></span><span>▼ agora</span><span id="mareLegFim"></span></div>
+  <div class="mare-nota">
+    Estimativa do modelo Open-Meteo Marine pro ponto de pesca, com altura em relação ao
+    nível médio do mar (não é o zero da tábua oficial). Horário e altura podem variar
+    um pouco conforme o local exato — pra navegação, confere a tábua oficial da Marinha.
+  </div>
+</div>
+
+<h2>🌙 Fase da lua</h2>
+<div class="lua-box">
+  <div class="lua-flex">
+    <svg class="lua-svg" viewBox="0 0 120 120" role="img" aria-label="Lua de hoje">
+      <circle cx="60" cy="60" r="52" fill="#1b2a33" stroke="#33545e" stroke-width="2"/>
+      <path id="luaClara" d="" fill="#fde68a"/>
+    </svg>
+    <div>
+      <div class="lua-nome" id="luaNome">—</div>
+      <div class="lua-detalhe" id="luaDetalhe"></div>
+    </div>
+  </div>
+  <div class="lua-leitura" id="luaLeitura"></div>
+</div>
+
 <h2>📍 Trocar o ponto de pesca</h2>
 <div class="busca">
   <input id="buscaCidade" type="text" placeholder="Nome da cidade… ex.: São José de Ribamar" autocomplete="off">
@@ -173,8 +225,9 @@
 <div class="aviso" id="aviso"></div>
 
 <div class="rodape">
-  Barômetro do Dom 🎣 · dados do Open-Meteo, atualizados a cada abertura<br>
-  Pressão caindo = bexiga natatória aliviada = peixe comendo.
+  Barômetro do Pescador 🎣 · dados do Open-Meteo, atualizados a cada abertura<br>
+  Pressão caindo = bexiga natatória aliviada = peixe comendo.<br>
+  Lua cheia/nova = maré de sizígia · quarto de lua = maré morta.
 </div>
 
 <script>
@@ -341,6 +394,8 @@ function carregar() {
   $("aviso").textContent = "";
   $("local").textContent = ponto.nome;
   $("atualizado").textContent = "atualizando…";
+  mostrarLua();
+  carregarMare();
   fetch(urlPrevisao())
     .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
     .then(mostrar)
@@ -440,6 +495,250 @@ function mostrar(d) {
   // gráfico: -12h até +18h
   var de = Math.max(0, idx - 12), ate = Math.min(h.time.length - 1, idx + 18);
   desenharGrafico(h.time.slice(de, ate + 1), h.pressure_msl.slice(de, ate + 1), idx - de);
+}
+
+// ---------- lua (cálculo no aparelho, sem API) ----------
+// Mês sinódico e uma lua nova conhecida: 06/01/2000 18:14 UTC.
+var LUA_SINODICO = 29.530588853;
+var LUA_REF_DIAS = Date.UTC(2000, 0, 6, 18, 14) / 86400000;
+
+function faseDaLua(data) {
+  var dias = data.getTime() / 86400000 - LUA_REF_DIAS;
+  var idade = ((dias % LUA_SINODICO) + LUA_SINODICO) % LUA_SINODICO;
+  var frac = idade / LUA_SINODICO; // 0 = nova, 0,5 = cheia
+  var iluminada = (1 - Math.cos(2 * Math.PI * frac)) / 2;
+  var nome;
+  if (idade < 1.85 || idade >= 27.68) nome = "🌑 Lua nova";
+  else if (idade < 5.53) nome = "🌒 Lua crescente";
+  else if (idade < 9.22) nome = "🌓 Quarto crescente";
+  else if (idade < 12.91) nome = "🌔 Gibosa crescente";
+  else if (idade < 16.61) nome = "🌕 Lua cheia";
+  else if (idade < 20.30) nome = "🌖 Gibosa minguante";
+  else if (idade < 23.99) nome = "🌗 Quarto minguante";
+  else nome = "🌘 Lua minguante";
+  function diasAte(alvo) { return (((alvo - frac) % 1) + 1) % 1 * LUA_SINODICO; }
+  return {
+    idade: idade, frac: frac, iluminada: iluminada, nome: nome,
+    diasCheia: diasAte(0.5), diasNova: diasAte(0),
+    diasSizigia: Math.min(diasAte(0), diasAte(0.5), idade, Math.abs(idade - LUA_SINODICO / 2)),
+    diasQuadratura: Math.min(diasAte(0.25), diasAte(0.75),
+      Math.abs(idade - LUA_SINODICO / 4), Math.abs(idade - 3 * LUA_SINODICO / 4))
+  };
+}
+
+function caminhoLuaClara(frac) {
+  // Parte iluminada: semicírculo externo + elipse do terminador.
+  var cx = 60, cy = 60, r = 52;
+  var rx = Math.max(0.01, r * Math.abs(Math.cos(2 * Math.PI * frac)));
+  var topo = cx + " " + (cy - r), base = cx + " " + (cy + r);
+  if (frac < 0.5) { // crescente: luz na direita
+    return "M " + topo + " A " + r + " " + r + " 0 0 1 " + base +
+           " A " + rx.toFixed(2) + " " + r + " 0 0 " + (frac > 0.25 ? 1 : 0) + " " + topo + " Z";
+  }
+  // minguante: luz na esquerda
+  return "M " + topo + " A " + r + " " + r + " 0 0 0 " + base +
+         " A " + rx.toFixed(2) + " " + r + " 0 0 " + (frac > 0.75 ? 1 : 0) + " " + topo + " Z";
+}
+
+function dataCurta(data) {
+  return data.toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" })
+    .replace(".", "");
+}
+
+function mostrarLua() {
+  var agora = new Date();
+  var lua = faseDaLua(agora);
+  $("luaClara").setAttribute("d", caminhoLuaClara(lua.frac));
+  $("luaNome").textContent = lua.nome;
+  var cheia = new Date(agora.getTime() + lua.diasCheia * 86400000);
+  var nova = new Date(agora.getTime() + lua.diasNova * 86400000);
+  $("luaDetalhe").innerHTML =
+    Math.round(lua.iluminada * 100) + "% iluminada · " + fmt(lua.idade, 1) + " dias de lua<br>" +
+    "🌕 Cheia: <b>" + dataCurta(cheia) + "</b> · 🌑 Nova: <b>" + dataCurta(nova) + "</b>";
+  var leitura;
+  if (lua.diasSizigia <= 2.5) {
+    leitura = "<b>Maré de sizígia (maré grande):</b> lua nova/cheia alinhada com o Sol, " +
+      "a maré sobe mais e desce mais. Corrente forte — peixe se mexe, mas cuidado com a força da água.";
+  } else if (lua.diasQuadratura <= 2.5) {
+    leitura = "<b>Maré de quadratura (maré morta):</b> quarto de lua, a maré sobe e desce pouco " +
+      "e a corrente fica fraca. Água mais parada, pesca mais calma.";
+  } else if ((lua.frac > 0.25 && lua.frac < 0.5) || lua.frac > 0.75) {
+    // entre o quarto e a cheia/nova: caminhando pra sizígia
+    leitura = "<b>Maré crescendo:</b> saindo da quadratura e caminhando pra sizígia — " +
+      "cada dia a maré fica um pouco maior, até a lua " + (lua.diasNova < lua.diasCheia ? "nova" : "cheia") + ".";
+  } else {
+    leitura = "<b>Maré diminuindo:</b> saindo da sizígia e caminhando pra quadratura — " +
+      "cada dia a maré fica um pouco menor, até o quarto de lua.";
+  }
+  $("luaLeitura").innerHTML = leitura;
+}
+
+// ---------- tábua de marés (Open-Meteo Marine, sem chave) ----------
+function urlMare() {
+  return "https://marine-api.open-meteo.com/v1/marine?latitude=" + ponto.lat +
+    "&longitude=" + ponto.lon +
+    "&hourly=sea_level_height_msl&past_days=1&forecast_days=3&timezone=America%2FSao_Paulo";
+}
+
+// "agora" no fuso da série (America/Sao_Paulo), pra casar com os horários da API
+function agoraSP() {
+  var partes = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+  }).formatToParts(new Date());
+  var p = {};
+  partes.forEach(function (x) { p[x.type] = x.value; });
+  return { data: p.year + "-" + p.month + "-" + p.day, hora: +p.hour, minuto: +p.minute };
+}
+
+function extremosMare(tempos, valores) {
+  // Picos e vales da série horária, com refinamento parabólico do horário/altura.
+  var lista = [];
+  for (var i = 1; i < valores.length - 1; i++) {
+    var a = valores[i - 1], b = valores[i], c = valores[i + 1];
+    if (a === null || b === null || c === null) continue;
+    var alta = b >= a && b > c, baixa = b <= a && b < c;
+    if (!alta && !baixa) continue;
+    var den = a - 2 * b + c;
+    var desloc = den !== 0 ? 0.5 * (a - c) / den : 0; // em horas, entre -0,5 e 0,5
+    if (desloc < -0.5) desloc = -0.5;
+    if (desloc > 0.5) desloc = 0.5;
+    var altura = b - 0.25 * (a - c) * desloc;
+    var minutos = i * 60 + Math.round(desloc * 60);
+    lista.push({ alta: alta, altura: altura, minutosSerie: minutos, data: tempos[i].slice(0, 10) });
+  }
+  return lista;
+}
+
+function hhmm(minutosSerie, tempos) {
+  // minutos desde o início da série (00h do primeiro dia) -> "14:37" e a data
+  var dia = Math.floor(minutosSerie / 1440);
+  var resto = minutosSerie - dia * 1440;
+  var h = Math.floor(resto / 60), m = resto % 60;
+  var data = tempos[Math.min(dia * 24, tempos.length - 1)].slice(0, 10);
+  return { texto: (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m, data: data };
+}
+
+function desenharMare(tempos, valores, posAgora) {
+  var cv = $("graficoMare"), ctx = cv.getContext("2d");
+  var W = cv.width, H = cv.height, padL = 74, padR = 24, padT = 30, padB = 46;
+  ctx.clearRect(0, 0, W, H);
+  var validos = valores.filter(function (v) { return v !== null && !isNaN(v); });
+  if (validos.length < 2) return;
+  var min = Math.min.apply(null, validos), max = Math.max.apply(null, validos);
+  var folga = Math.max(0.2, (max - min) * 0.12); min -= folga; max += folga;
+  var x = function (i) { return padL + (W - padL - padR) * i / (valores.length - 1); };
+  var y = function (v) { return padT + (H - padT - padB) * (1 - (v - min) / (max - min)); };
+  ctx.font = "24px system-ui"; ctx.fillStyle = "#8aa8a2";
+  [max - folga, 0, min + folga].forEach(function (v) {
+    ctx.strokeStyle = v === 0 ? "rgba(255,255,255,.25)" : "rgba(127,209,192,.14)";
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(padL, y(v)); ctx.lineTo(W - padR, y(v)); ctx.stroke();
+    ctx.fillText(fmt(v, 1), 4, y(v) + 8);
+  });
+  ctx.beginPath();
+  valores.forEach(function (v, i) {
+    if (v === null) return;
+    i === 0 ? ctx.moveTo(x(i), y(v)) : ctx.lineTo(x(i), y(v));
+  });
+  ctx.lineTo(x(valores.length - 1), H - padB); ctx.lineTo(x(0), H - padB); ctx.closePath();
+  ctx.fillStyle = "rgba(56,189,248,.16)"; ctx.fill();
+  ctx.beginPath(); ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 5; ctx.lineJoin = "round";
+  valores.forEach(function (v, i) {
+    if (v === null) return;
+    i === 0 ? ctx.moveTo(x(i), y(v)) : ctx.lineTo(x(i), y(v));
+  });
+  ctx.stroke();
+  if (posAgora >= 0 && posAgora <= valores.length - 1) {
+    var i0 = Math.floor(posAgora), t = posAgora - i0;
+    var vAgora = valores[i0] + ((valores[Math.min(i0 + 1, valores.length - 1)] - valores[i0]) * t);
+    ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x(posAgora), padT - 8); ctx.lineTo(x(posAgora), H - padB); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x(posAgora), y(vAgora), 9, 0, Math.PI * 2);
+    ctx.fillStyle = "#fff"; ctx.fill();
+  }
+  ctx.fillStyle = "#8aa8a2"; ctx.font = "22px system-ui";
+  for (var i = 0; i < tempos.length; i += 6) ctx.fillText(horaDe(tempos[i]), x(i) - 18, H - 12);
+  $("mareLegInicio").textContent = diaHoraDe(tempos[0]);
+  $("mareLegFim").textContent = diaHoraDe(tempos[tempos.length - 1]);
+}
+
+function carregarMare() {
+  fetch(urlMare())
+    .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    .then(mostrarMare)
+    .catch(function () {
+      $("mareEstado").textContent = "🌊 Maré indisponível agora";
+      $("mareDetalhe").textContent = "Não consegui buscar a maré. Confere a internet e toca em Atualizar.";
+    });
+}
+
+function mostrarMare(d) {
+  var tempos = d.hourly.time, valores = d.hourly.sea_level_height_msl;
+  var validos = valores.filter(function (v) { return v !== null && !isNaN(v); });
+  if (validos.length < 12) {
+    $("mareEstado").textContent = "🌊 Sem maré neste ponto";
+    $("mareDetalhe").textContent = "O modelo de maré não cobre este lugar (longe do mar?). " +
+      "Busca uma cidade da costa ou usa o GPS na beira da praia.";
+    $("mareLista").innerHTML = "";
+    desenharMare([], [], -1);
+    $("mareLegInicio").textContent = ""; $("mareLegFim").textContent = "";
+    return;
+  }
+  var sp = agoraSP();
+  var idxHoje = tempos.findIndex(function (t) { return t.slice(0, 10) === sp.data; });
+  if (idxHoje < 0) idxHoje = 24;
+  var idxAgora = idxHoje + sp.hora;
+  var minutosAgora = idxAgora * 60 + sp.minuto;
+
+  // altura e sentido agora (interpolando entre as horas)
+  var v0 = valores[idxAgora], v1 = valores[Math.min(idxAgora + 1, valores.length - 1)];
+  var alturaAgora = v0 + (v1 - v0) * (sp.minuto / 60);
+  var subindo = v1 > v0;
+
+  var extremos = extremosMare(tempos, valores);
+  var proximo = null, anterior = null;
+  extremos.forEach(function (e) {
+    if (e.minutosSerie > minutosAgora && !proximo) proximo = e;
+    if (e.minutosSerie <= minutosAgora) anterior = e;
+  });
+
+  $("mareEstado").textContent = (subindo ? "🌊 Maré enchendo" : "🌊 Maré vazando") +
+    " · " + fmt(alturaAgora, 1) + " m";
+  var detalhe = "";
+  if (proximo) {
+    var q = hhmm(proximo.minutosSerie, tempos);
+    detalhe = "Próxima " + (proximo.alta ? "maré alta (preamar)" : "maré baixa (baixa-mar)") +
+      " às <b>" + q.texto + "</b>" + (q.data !== sp.data ? " de amanhã" : "") +
+      ", com " + fmt(proximo.altura, 1) + " m.";
+  }
+  $("mareDetalhe").innerHTML = detalhe;
+
+  // tábua de hoje e amanhã
+  var amanha = tempos[Math.min(idxHoje + 24, tempos.length - 1)].slice(0, 10);
+  var html = "";
+  [[sp.data, "Hoje"], [amanha, "Amanhã"]].forEach(function (par) {
+    var doDia = extremos.filter(function (e) { return hhmm(e.minutosSerie, tempos).data === par[0]; });
+    if (!doDia.length) return;
+    html += '<div class="mare-dia">' + par[1] + " · " + par[0].slice(8, 10) + "/" + par[0].slice(5, 7) + "</div>";
+    doDia.forEach(function (e) {
+      var q = hhmm(e.minutosSerie, tempos);
+      var passou = e.minutosSerie <= minutosAgora;
+      html += '<div class="mare-linha" style="opacity:' + (passou ? ".45" : "1") + '">' +
+        '<span class="tipo">' + (e.alta ? "⬆️ Alta" : "⬇️ Baixa") + "</span>" +
+        '<span class="quando">' + q.texto + "</span>" +
+        '<span class="altura">' + fmt(e.altura, 1) + " m</span></div>";
+    });
+    var alturas = doDia.map(function (e) { return e.altura; });
+    var amp = Math.max.apply(null, alturas) - Math.min.apply(null, alturas);
+    html += '<div class="mare-nota" style="margin-top:6px">Amplitude do dia: ' + fmt(amp, 1) + " m</div>";
+  });
+  $("mareLista").innerHTML = html;
+
+  // curva de hoje 00h até amanhã 00h, com marcador do agora
+  var de = idxHoje, ate = Math.min(tempos.length - 1, idxHoje + 24);
+  desenharMare(tempos.slice(de, ate + 1), valores.slice(de, ate + 1),
+    sp.hora + sp.minuto / 60);
 }
 
 // ---------- trocar o ponto ----------
