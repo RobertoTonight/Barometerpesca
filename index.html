@@ -119,7 +119,7 @@
 <h1>🎣 Barômetro do Pescador</h1>
 <div class="sub">Pressão, maré, lua e a hora do peixe — sem propaganda</div>
 
-<div class="local" id="local">Paço do Lumiar/MA</div>
+<div class="local" id="local">São Luís/MA</div>
 <div class="atualizado" id="atualizado">carregando…</div>
 
 <div class="pressao"><span class="num" id="num">----</span> <span class="un">hPa</span></div>
@@ -234,7 +234,14 @@
 "use strict";
 
 // ---------- estado ----------
-var padrao = { nome: "Paço do Lumiar/MA", lat: -2.53255, lon: -44.16908 };
+// Ponto genérico padrão: São Luís na costa (litorânea). Conferido em
+// 19/12/2026: a Marine API cobre o ponto com 96/96 valores e a série é a
+// mesma célula calibrada pela tábua de São Luís (preamar 19/12 às 14:38,
+// tábua 14:30) — tábua aparece de primeira, sem precisar de localização.
+// Quem quiser o ponto específico usa o GPS ou busca a cidade (fica salvo
+// e não é sobrescrito). Cuidado: o centro de São Luís (-2,54/-44,28) cai
+// numa célula do modelo com a maré ~50 min deslocada da calibração.
+var padrao = { nome: "São Luís/MA", lat: -2.49, lon: -44.24 };
 var ponto = padrao;
 try {
   var salvo = JSON.parse(localStorage.getItem("barometro_dom_ponto") || "null");

@@ -36,8 +36,10 @@ Novidades (pedido do grupo de pesca):
   (sem API). Com a leitura do pescador: lua cheia/nova = maré de sizígia (grande),
   quarto de lua = quadratura (maré morta).
 
-Ponto padrão: Paço do Lumiar/MA. Dá pra trocar por busca de cidade ou GPS
-(fica salvo no aparelho de quem abre).
+Ponto padrão: São Luís/MA, na costa (litorânea, -2,49/-44,24) — genérico de
+propósito, com maré calibrada garantida já na primeira abertura, sem precisar
+de localização. Quem quiser o ponto específico troca por busca de cidade ou
+GPS (fica salvo no aparelho de quem abre e não é sobrescrito).
 
 ## Como subir (GitHub + Vercel)
 
@@ -52,7 +54,7 @@ Ponto padrão: Paço do Lumiar/MA. Dá pra trocar por busca de cidade ou GPS
 
 Pra atualizar depois: edita o arquivo no GitHub (ou envia de novo) que a Vercel
 publica sozinha. Se mexer no `index.html`, troca o nome do cache no `sw.js`
-(ex.: `barometro-do-pescador-v6` → `v7`) pra quem instalou receber a versão nova
+(ex.: `barometro-do-pescador-v7` → `v8`) pra quem instalou receber a versão nova
 já na próxima abertura.
 
 ## Alternativa rápida (sem GitHub)
