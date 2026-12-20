@@ -2,7 +2,7 @@
 // A cada abertura a página é buscada na rede primeiro: se tiver versão
 // nova, ela já entra sozinha. O cache é só reserva pra abrir sem internet.
 // Os dados de pressão/maré vêm sempre da rede (Open-Meteo), nunca do cache.
-var CACHE = "barometro-do-pescador-v7";
+var CACHE = "barometro-do-pescador-v9";
 var ARQUIVOS = ["./", "./index.html", "./manifest.json", "./icon.svg"];
 
 self.addEventListener("install", function (e) {
@@ -29,8 +29,9 @@ self.addEventListener("message", function (e) {
 
 self.addEventListener("fetch", function (e) {
   var url = new URL(e.request.url);
-  // API de clima/maré/geocoding: sempre rede, sem cache
+  // APIs de clima/maré/geocoding e pontos de pesca: sempre rede, sem cache
   if (url.hostname.indexOf("open-meteo.com") !== -1) return;
+  if (url.hostname.indexOf("supabase.co") !== -1) return;
   // página e arquivos: rede primeiro (atualiza sozinho a cada abertura),
   // guardando a cópia nova no cache; sem internet, abre a cópia guardada
   e.respondWith(

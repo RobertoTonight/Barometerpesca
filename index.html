@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#0d1b1e">
-<meta name="description" content="Barômetro do Pescador: pressão atmosférica, tábua de marés, fases da lua e a hora do peixe. Sem propaganda.">
+<meta name="description" content="Barômetro do Pescador: pressão atmosférica, tábua de marés, fases da lua, sol e pontos de pesca da galera. Sem propaganda.">
 <title>Barômetro do Pescador 🎣</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -92,6 +92,57 @@
   .lua-leitura b { color: #7fd1c0; }
   @media (max-width: 400px) { .lua-svg { width: 92px; height: 92px; } .lua-nome { font-size: 21px; } }
 
+  .sol-linha {
+    font-size: 17px; font-weight: 700; text-align: center; line-height: 1.6;
+    margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(127,209,192,.16);
+  }
+  .sol-linha span { white-space: nowrap; }
+
+  .pontos-box { background: #122b31; border-radius: 18px; padding: 16px 14px; }
+  .pontos-intro { font-size: 15px; color: #d7e8e4; line-height: 1.55; }
+  .pontos-status {
+    font-size: 14px; line-height: 1.55; margin-top: 10px; padding: 10px 12px;
+    border-radius: 12px; background: #0f242a; color: #a9c6c0;
+  }
+  .pontos-status.ok { color: #7fd1c0; }
+  .pontos-status.erro { color: #f2c14e; }
+  .ponto-card {
+    background: #0f242a; border: 1px solid rgba(127,209,192,.16);
+    border-radius: 14px; padding: 13px 14px; margin-top: 10px;
+  }
+  .ponto-nome { font-size: 20px; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; }
+  .ponto-autor { font-size: 14px; color: #7fd1c0; font-weight: 700; margin-top: 2px; overflow-wrap: anywhere; }
+  .ponto-desc { font-size: 15.5px; color: #d7e8e4; line-height: 1.55; margin-top: 6px; overflow-wrap: anywhere; }
+  .ponto-meta { font-size: 13px; color: #8aa8a2; margin-top: 7px; line-height: 1.5; }
+  .ponto-acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 11px; }
+  .ponto-acoes button, .ponto-acoes a {
+    padding: 11px 13px; font-size: 14px; font-weight: 700; border-radius: 11px;
+    background: #1f454e; color: #fff; text-decoration: none; display: inline-block;
+  }
+  .ponto-acoes .principal { background: #1d9e75; }
+  .pontos-vazio { text-align: center; color: #8aa8a2; font-size: 15px; padding: 18px 8px 8px; line-height: 1.55; }
+  .btn-largo { width: 100%; margin-top: 14px; padding: 15px 16px; font-size: 17px; }
+  .form-ponto { margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(127,209,192,.16); }
+  .form-ponto label { display: block; font-size: 15px; font-weight: 700; margin: 13px 0 6px; }
+  .form-ponto label:first-child { margin-top: 0; }
+  .form-ponto input, .form-ponto textarea {
+    width: 100%; padding: 13px 14px; font-size: 16px; font-family: inherit;
+    border-radius: 12px; border: 1px solid #1f454e; background: #0f242a;
+    color: #e8f4f2; outline: none;
+  }
+  .form-ponto textarea { min-height: 78px; resize: vertical; line-height: 1.45; }
+  .form-ponto input:focus, .form-ponto textarea:focus { border-color: #1d9e75; }
+  .form-ajuda { font-size: 13px; color: #8aa8a2; line-height: 1.5; margin-top: 5px; }
+  .visibilidade-opcoes { display: grid; grid-template-columns: 1fr; gap: 8px; }
+  .visibilidade-opcoes button { text-align: left; background: #1f454e; line-height: 1.45; font-size: 16px; padding: 15px 14px; }
+  .visibilidade-opcoes button.escolhido { background: #1d9e75; outline: 2px solid #7fd1c0; }
+  .visibilidade-opcoes .sub-opcao { display: block; font-size: 13.5px; font-weight: 600; color: #d7e8e4; margin-top: 2px; }
+  .local-opcoes { display: grid; grid-template-columns: 1fr; gap: 8px; }
+  .local-opcoes button { text-align: left; background: #1f454e; line-height: 1.4; }
+  .local-opcoes button.escolhido { background: #1d9e75; outline: 2px solid #7fd1c0; }
+  .form-erro { color: #f2c14e; font-size: 15px; font-weight: 700; line-height: 1.5; margin-top: 12px; }
+  button:disabled { opacity: .55; cursor: wait; }
+
   .busca { display: flex; gap: 8px; margin-top: 10px; }
   .busca input {
     flex: 1; min-width: 0; padding: 13px 14px; font-size: 16px; border-radius: 12px;
@@ -117,7 +168,7 @@
 <body>
 
 <h1>🎣 Barômetro do Pescador</h1>
-<div class="sub">Pressão, maré, lua e a hora do peixe — sem propaganda</div>
+<div class="sub">Pressão, maré, lua, sol e pontos da galera — sem propaganda</div>
 
 <div class="local" id="local">São Luís/MA</div>
 <div class="atualizado" id="atualizado">carregando…</div>
@@ -209,6 +260,55 @@
     </div>
   </div>
   <div class="lua-leitura" id="luaLeitura"></div>
+  <div class="sol-linha" id="solLinha">🌅 Nascer do sol — · 🌇 Pôr do sol —</div>
+</div>
+
+<h2>🎣 Pontos de pesca da galera</h2>
+<div class="pontos-box">
+  <div class="pontos-intro">
+    Ponto bom se compartilha com nome: quem colocou fica identificado,
+    pra ninguém fazer merda escondido. E ponto secreto tu guarda só pra ti. 🎣
+  </div>
+  <div class="pontos-status" id="pontosStatus">Carregando os pontos…</div>
+  <div id="pontosLista"></div>
+
+  <button class="btn-largo" id="btnAbrirFormPonto" type="button">➕ Adicionar um ponto de pesca</button>
+
+  <form class="form-ponto oculto" id="formPonto" novalidate>
+    <label for="pontoNome">Nome do ponto *</label>
+    <input id="pontoNome" type="text" maxlength="60" autocomplete="off"
+           placeholder="Ex.: Ponto do Rosalino">
+    <div class="form-ajuda">Como a galera conhece o lugar.</div>
+
+    <label for="pontoAutor">Teu nome *</label>
+    <input id="pontoAutor" type="text" maxlength="40" autocomplete="name"
+           placeholder="Ex.: Roberto">
+    <div class="form-ajuda">Obrigatório: teu nome aparece junto do ponto.</div>
+
+    <label for="pontoDescricao">Bom pra quê?</label>
+    <textarea id="pontoDescricao" maxlength="200"
+      placeholder="Ex.: Bom pra pescada na maré enchendo, isca de camarão."></textarea>
+    <div class="form-ajuda">Peixe, maré, isca, horário… até 200 letras. Sem link.</div>
+
+    <label>Quem pode ver esse ponto? *</label>
+    <div class="visibilidade-opcoes">
+      <button type="button" id="btnCompartilhar" class="escolhido">🌐 Compartilhar com a galera
+        <span class="sub-opcao">Todo mundo vê, com teu nome junto do ponto.</span></button>
+      <button type="button" id="btnSoPraMim">🔒 Guardar só pra mim
+        <span class="sub-opcao">Fica só neste aparelho. Ninguém vê, nunca sobe pra lista.</span></button>
+    </div>
+
+    <label>Onde fica o ponto? *</label>
+    <div class="local-opcoes">
+      <button type="button" id="btnLocalAtual" class="escolhido"></button>
+      <button type="button" id="btnLocalGps">📡 Usar minha localização agora (GPS)</button>
+    </div>
+    <div class="form-ajuda" id="pontoLocalEscolhido"></div>
+
+    <div class="form-erro oculto" id="pontoErro" role="alert"></div>
+    <button class="btn-largo" id="btnSalvarPonto" type="submit">Salvar ponto pra galera</button>
+    <button class="btn-largo secundario" id="btnCancelarPonto" type="button">Cancelar</button>
+  </form>
 </div>
 
 <h2>📍 Trocar o ponto de pesca</h2>
@@ -232,6 +332,17 @@
 
 <script>
 "use strict";
+
+// ---------- CONFIGURAÇÃO: pontos de pesca compartilhados ----------
+// Banco compartilhado (Supabase, grátis), tabela public.pontos_pesca no
+// projeto do Culinark. A chave abaixo é a PÚBLICA (publishable — feita pra
+// ficar no navegador; quem protege é a regra do banco: público só lê e
+// adiciona, ninguém apaga nem edita pela página). NUNCA colocar aqui a
+// chave secreta (service_role / sb_secret_): essa apaga tudo.
+// Ponto "guardar só pra mim" nunca sai do aparelho (localStorage).
+var SUPABASE_URL = "https://ivqqunnuvvwarugxnvxn.supabase.co";
+var SUPABASE_CHAVE_PUBLICA = "sb_publishable_EP_CZXuiMRBMT_OZ8xQnvw_hEIUw1jP";
+var PONTOS_TABELA = "pontos_pesca";
 
 // ---------- estado ----------
 // Ponto genérico padrão: São Luís na costa (litorânea). Conferido em
@@ -402,6 +513,7 @@ function urlPrevisao() {
     "&longitude=" + ponto.lon +
     "&current=pressure_msl,surface_pressure,temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m" +
     "&hourly=pressure_msl,surface_pressure,temperature_2m,precipitation_probability" +
+    "&daily=sunrise,sunset" +
     "&past_days=1&forecast_days=2&timezone=America%2FSao_Paulo";
 }
 
@@ -410,6 +522,8 @@ function carregar() {
   $("local").textContent = ponto.nome;
   $("atualizado").textContent = "atualizando…";
   mostrarLua();
+  atualizarOpcaoLocalAtual();
+  carregarPontos();
   carregarMare();
   fetch(urlPrevisao())
     .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
@@ -506,6 +620,19 @@ function mostrar(d) {
   $("rajada").textContent = "rajadas de " + fmt(atual.wind_gusts_10m, 0) + " km/h";
   $("umidade").textContent = Math.round(atual.relative_humidity_2m) + "%";
   $("pressaoSuperficie").textContent = "superfície: " + fmt(atual.surface_pressure, 1) + " hPa";
+
+  // nascer/pôr do sol de hoje (Open-Meteo daily, mesmo fuso da série)
+  var solHoje = -1;
+  if (d.daily && d.daily.time) {
+    solHoje = d.daily.time.indexOf(atual.time.slice(0, 10));
+  }
+  if (solHoje >= 0 && d.daily.sunrise[solHoje] && d.daily.sunset[solHoje]) {
+    $("solLinha").innerHTML =
+      "<span>🌅 Nascer do sol " + d.daily.sunrise[solHoje].slice(11, 16) + "</span> · " +
+      "<span>🌇 Pôr do sol " + d.daily.sunset[solHoje].slice(11, 16) + "</span>";
+  } else {
+    $("solLinha").textContent = "🌅 Nascer do sol — · 🌇 Pôr do sol —";
+  }
 
   // gráfico: -12h até +18h
   var de = Math.max(0, idx - 12), ate = Math.min(h.time.length - 1, idx + 18);
@@ -859,6 +986,382 @@ function mostrarMare(d, latMare, lonMare, usouReferencia) {
   desenharMare(tempos.slice(de, ate + 1), valores.slice(de, ate + 1),
     sp.hora + sp.minuto / 60);
 }
+
+// ---------- pontos de pesca da galera ----------
+// Aberto pra todo mundo adicionar, mas identificado: nome de quem colocou
+// é obrigatório e aparece no ponto. Sem cadastro, sem senha.
+// Quem adiciona escolhe: compartilhar com a galera (tabela no Supabase;
+// público só lê e adiciona, apagar ou editar só o dono do banco, pelo
+// painel) ou guardar só pra si (localStorage, nunca sai do aparelho,
+// nunca sobe sozinho). Ponto compartilhado que falhou no envio (sem
+// internet) fica guardado e sobe na próxima abertura — só esse tipo.
+var pontosCompartilhados = [];
+var pontosLocais = [];       // neste aparelho: privados + compartilhados pendentes
+var pontosCarregando = false;
+var pontoLocalEscolhido = null; // { lat, lon, origem: "atual" | "gps" }
+var compartilharEscolhido = true; // padrão do formulário: compartilhar
+try {
+  var locaisSalvos = JSON.parse(localStorage.getItem("barometro_dom_pontos_locais") || "[]");
+  if (Array.isArray(locaisSalvos)) {
+    pontosLocais = locaisSalvos.filter(pontoValidoGuardado).map(function (p) {
+      // Ponto salvo antes da escolha compartilhar/privado existir vira
+      // PRIVADO: nunca sobe sem a pessoa ter escolhido compartilhar.
+      if (p.compartilhar !== true) p.compartilhar = false;
+      return p;
+    });
+  }
+} catch (e) { pontosLocais = []; }
+
+function pontosConectado() {
+  return !!(SUPABASE_URL && SUPABASE_CHAVE_PUBLICA);
+}
+function limparTexto(v) {
+  return String(v === null || v === undefined ? "" : v).replace(/\s+/g, " ").trim();
+}
+function escaparHtml(v) {
+  return String(v === null || v === undefined ? "" : v)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+function pontoValidoGuardado(p) {
+  return !!p && typeof p.nome === "string" && typeof p.autor === "string" &&
+    isFinite(p.lat) && isFinite(p.lon) &&
+    Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180;
+}
+function novoClienteId() {
+  if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  return "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
+}
+// Validação única do formulário (também é a regra do banco, via SQL).
+// Devolve { erro: "..." } ou { ponto: {...} } já limpo e cortado no limite.
+function validarNovoPonto(nome, autor, descricao, local, compartilhar) {
+  nome = limparTexto(nome).slice(0, 60);
+  autor = limparTexto(autor).slice(0, 40);
+  descricao = limparTexto(descricao).slice(0, 200);
+  if (nome.length < 2) return { erro: "Dá um nome pro ponto (pelo menos 2 letras). Ex.: Ponto do Rosalino." };
+  if (autor.length < 2) return { erro: "Coloca teu nome: ponto aqui é identificado, ninguém posta escondido." };
+  if (/(https?:\/\/|www\.)/i.test(nome + " " + autor + " " + descricao)) {
+    return { erro: "Sem link no ponto, meu brother. Só nome, teu nome e pra que ele serve." };
+  }
+  if (!local || !isFinite(local.lat) || !isFinite(local.lon) ||
+      Math.abs(local.lat) > 90 || Math.abs(local.lon) > 180) {
+    return { erro: "Escolhe onde fica o ponto: ponto atual do app ou teu GPS." };
+  }
+  return { ponto: {
+    cliente_id: novoClienteId(), nome: nome, autor: autor, descricao: descricao,
+    compartilhar: compartilhar === true,
+    lat: Math.round(local.lat * 100000) / 100000,
+    lon: Math.round(local.lon * 100000) / 100000
+  } };
+}
+function guardarPontosLocais() {
+  try { localStorage.setItem("barometro_dom_pontos_locais", JSON.stringify(pontosLocais)); } catch (e) {}
+}
+function distanciaKm(lat1, lon1, lat2, lon2) {
+  var rad = Math.PI / 180, dLat = (lat2 - lat1) * rad, dLon = (lon2 - lon1) * rad;
+  var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+function dataDoPonto(iso) {
+  if (!iso) return "";
+  var d = new Date(iso);
+  if (isNaN(d)) return "";
+  return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
+}
+
+function mostrarStatusPontos() {
+  var el = $("pontosStatus");
+  el.className = "pontos-status";
+  var pendentes = pontosLocais.filter(function (p) { return p.compartilhar === true; }).length;
+  if (!pontosConectado()) {
+    el.classList.add("erro");
+    el.textContent = "⚠️ Lista compartilhada ainda não conectada: por enquanto os pontos " +
+      "ficam salvos só neste aparelho.";
+  } else if (pendentes) {
+    el.classList.add("erro");
+    el.textContent = "🌐 Lista da galera conectada. " + pendentes +
+      (pendentes === 1 ? " ponto compartilhado teu ainda está" : " pontos compartilhados teus ainda estão") +
+      " só neste aparelho, esperando internet pra subir. Os 🔒 só pra ti ficam aqui mesmo.";
+  } else {
+    el.classList.add("ok");
+    el.textContent = "🌐 Lista aberta da galera: todo mundo vê, todo mundo pode adicionar — com nome. " +
+      "Ponto 🔒 é só teu, fica neste aparelho.";
+  }
+}
+
+function cartaoPonto(p, nesteAparelho) {
+  // Tudo que veio de gente entra via textContent: nenhum HTML de usuário
+  // é interpretado pela página (sem injeção).
+  var card = document.createElement("div"); card.className = "ponto-card";
+  var nome = document.createElement("div"); nome.className = "ponto-nome";
+  nome.textContent = "📍 " + p.nome;
+  var autor = document.createElement("div"); autor.className = "ponto-autor";
+  autor.textContent = "por " + p.autor +
+    (nesteAparelho
+      ? (p.compartilhar === true ? " · 📱 neste aparelho, esperando subir" : " · 🔒 só pra mim")
+      : "");
+  card.appendChild(nome); card.appendChild(autor);
+  if (p.descricao) {
+    var desc = document.createElement("div"); desc.className = "ponto-desc";
+    desc.textContent = p.descricao;
+    card.appendChild(desc);
+  }
+  var meta = document.createElement("div"); meta.className = "ponto-meta";
+  var dist = distanciaKm(ponto.lat, ponto.lon, p.lat, p.lon);
+  meta.textContent =
+    (dist < 1 ? "a menos de 1 km do ponto atual" :
+      "a " + fmt(dist, dist < 10 ? 1 : 0) + " km do ponto atual") +
+    (dataDoPonto(p.criado_em) ? " · colocado em " + dataDoPonto(p.criado_em) : "");
+  card.appendChild(meta);
+
+  var acoes = document.createElement("div"); acoes.className = "ponto-acoes";
+  var usar = document.createElement("button");
+  usar.type = "button"; usar.className = "principal";
+  usar.textContent = "🎣 Ver pressão e maré aqui";
+  usar.addEventListener("click", function () {
+    definirPonto(p.nome, p.lat, p.lon);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+  var mapa = document.createElement("a");
+  mapa.textContent = "🗺️ Abrir no mapa";
+  mapa.href = "https://www.google.com/maps/search/?api=1&query=" +
+    encodeURIComponent(p.lat + "," + p.lon);
+  mapa.target = "_blank"; mapa.rel = "noopener noreferrer";
+  acoes.appendChild(usar); acoes.appendChild(mapa);
+  if (nesteAparelho) {
+    var apagar = document.createElement("button");
+    apagar.type = "button"; apagar.textContent = "🗑️ Apagar deste aparelho";
+    apagar.addEventListener("click", function () {
+      pontosLocais = pontosLocais.filter(function (x) { return x.cliente_id !== p.cliente_id; });
+      guardarPontosLocais(); mostrarStatusPontos(); renderPontos();
+    });
+    acoes.appendChild(apagar);
+  }
+  card.appendChild(acoes);
+  return card;
+}
+
+function renderPontos() {
+  var lista = $("pontosLista");
+  lista.innerHTML = "";
+  // Ponto local compartilhado que já subiu some daqui (aparece na lista da
+  // galera). Privado sempre aparece aqui, com selo 🔒, e nunca sobe.
+  var jaSubiram = {};
+  pontosCompartilhados.forEach(function (p) { jaSubiram[p.nome + "|" + p.autor + "|" + p.lat + "|" + p.lon] = 1; });
+  var locaisVisiveis = pontosLocais.filter(function (p) {
+    return p.compartilhar !== true || !jaSubiram[p.nome + "|" + p.autor + "|" + p.lat + "|" + p.lon];
+  });
+  if (!pontosCompartilhados.length && !locaisVisiveis.length) {
+    var vazio = document.createElement("div"); vazio.className = "pontos-vazio";
+    vazio.textContent = "Ainda não tem ponto aqui. Conhece um lugar bom? " +
+      "Coloca o primeiro, com teu nome, e a galera agradece. 🎣";
+    lista.appendChild(vazio);
+    return;
+  }
+  locaisVisiveis.forEach(function (p) { lista.appendChild(cartaoPonto(p, true)); });
+  pontosCompartilhados.forEach(function (p) { lista.appendChild(cartaoPonto(p, false)); });
+}
+
+function cabecalhosPontos() {
+  return { "apikey": SUPABASE_CHAVE_PUBLICA, "Content-Type": "application/json" };
+}
+function urlPontos() {
+  return SUPABASE_URL.replace(/\/+$/, "") + "/rest/v1/" + PONTOS_TABELA;
+}
+function normalizarPontoBanco(linha) {
+  // Linha do banco (latitude/longitude) -> formato interno (lat/lon).
+  if (!linha) return null;
+  var p = {
+    id: linha.id, nome: linha.nome, autor: linha.autor,
+    descricao: linha.descricao || "", criado_em: linha.criado_em,
+    lat: linha.latitude, lon: linha.longitude
+  };
+  return pontoValidoGuardado(p) ? p : null;
+}
+function enviarPonto(p) {
+  // Só ponto que a pessoa escolheu compartilhar chega aqui. Privado, nunca.
+  if (p.compartilhar !== true) return Promise.reject(new Error("ponto privado não sobe"));
+  return fetch(urlPontos(), {
+    method: "POST",
+    headers: Object.assign({}, cabecalhosPontos(), { "Prefer": "return=representation" }),
+    body: JSON.stringify({
+      nome: p.nome, autor: p.autor, descricao: p.descricao,
+      latitude: p.lat, longitude: p.lon
+    })
+  }).then(function (r) {
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return r.json();
+  }).then(function (linhas) {
+    var salvo = linhas && linhas[0] ? normalizarPontoBanco(linhas[0]) : null;
+    return salvo || p;
+  });
+}
+function sincronizarPontosLocais() {
+  // Sobe só compartilhado pendente (falhou sem internet). Privado, jamais.
+  var fila = pontosLocais.filter(function (p) { return p.compartilhar === true; });
+  if (!pontosConectado() || !fila.length) return Promise.resolve();
+  var passo = function (i) {
+    if (i >= fila.length) return Promise.resolve();
+    return enviarPonto(fila[i]).then(function () {
+      pontosLocais = pontosLocais.filter(function (x) { return x.cliente_id !== fila[i].cliente_id; });
+      guardarPontosLocais();
+      return passo(i + 1);
+    }).catch(function () { return passo(i + 1); }); // fica local, tenta na próxima abertura
+  };
+  return passo(0);
+}
+function carregarPontos() {
+  mostrarStatusPontos(); renderPontos();
+  if (!pontosConectado() || pontosCarregando) return;
+  pontosCarregando = true;
+  sincronizarPontosLocais()
+    .then(function () {
+      return fetch(urlPontos() +
+        "?select=id,nome,autor,descricao,latitude,longitude,criado_em" +
+        "&order=criado_em.desc&limit=200",
+        { headers: cabecalhosPontos() });
+    })
+    .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    .then(function (linhas) {
+      pontosCompartilhados = (Array.isArray(linhas) ? linhas : [])
+        .map(normalizarPontoBanco).filter(function (p) { return !!p; });
+      mostrarStatusPontos(); renderPontos();
+    })
+    .catch(function () {
+      var el = $("pontosStatus");
+      el.className = "pontos-status erro";
+      el.textContent = "⚠️ Não consegui buscar os pontos da galera agora (internet?). " +
+        "Os deste aparelho continuam aqui; toca em Atualizar pra tentar de novo.";
+      renderPontos();
+    })
+    .then(function () { pontosCarregando = false; });
+}
+
+// formulário
+function atualizarOpcaoLocalAtual() {
+  $("btnLocalAtual").textContent = "📍 Usar o ponto atual do app (" + ponto.nome + ")";
+  if (!pontoLocalEscolhido || pontoLocalEscolhido.origem === "atual") {
+    escolherLocal({ lat: ponto.lat, lon: ponto.lon, origem: "atual" },
+      "Vai salvar em: " + ponto.nome + " (" + fmt(ponto.lat, 4) + ", " + fmt(ponto.lon, 4) + ").");
+  }
+}
+function escolherLocal(local, texto) {
+  pontoLocalEscolhido = local;
+  $("btnLocalAtual").classList.toggle("escolhido", local.origem === "atual");
+  $("btnLocalGps").classList.toggle("escolhido", local.origem === "gps");
+  $("pontoLocalEscolhido").textContent = texto;
+}
+function erroFormPonto(msg) {
+  var el = $("pontoErro");
+  el.textContent = msg || "";
+  el.classList.toggle("oculto", !msg);
+}
+function escolherVisibilidade(compartilhar) {
+  compartilharEscolhido = compartilhar === true;
+  $("btnCompartilhar").classList.toggle("escolhido", compartilharEscolhido);
+  $("btnSoPraMim").classList.toggle("escolhido", !compartilharEscolhido);
+  $("btnSalvarPonto").textContent = compartilharEscolhido
+    ? "Salvar ponto pra galera" : "🔒 Guardar só pra mim";
+}
+$("btnCompartilhar").addEventListener("click", function () { escolherVisibilidade(true); });
+$("btnSoPraMim").addEventListener("click", function () { escolherVisibilidade(false); });
+$("btnAbrirFormPonto").addEventListener("click", function () {
+  var form = $("formPonto");
+  var abrindo = form.classList.contains("oculto");
+  form.classList.toggle("oculto", !abrindo);
+  this.textContent = abrindo ? "✖️ Fechar o formulário" : "➕ Adicionar um ponto de pesca";
+  if (abrindo) {
+    erroFormPonto("");
+    escolherVisibilidade(true); // padrão: compartilhar
+    atualizarOpcaoLocalAtual();
+    try { $("pontoAutor").value = localStorage.getItem("barometro_dom_autor") || ""; } catch (e) {}
+    $("pontoNome").focus();
+  }
+});
+$("btnCancelarPonto").addEventListener("click", function () {
+  $("formPonto").classList.add("oculto");
+  $("btnAbrirFormPonto").textContent = "➕ Adicionar um ponto de pesca";
+  erroFormPonto("");
+});
+$("btnLocalAtual").addEventListener("click", atualizarOpcaoLocalAtual);
+$("btnLocalGps").addEventListener("click", function () {
+  if (!navigator.geolocation) { erroFormPonto("Este navegador não tem GPS. Usa o ponto atual do app."); return; }
+  erroFormPonto("");
+  $("pontoLocalEscolhido").textContent = "pegando tua localização…";
+  navigator.geolocation.getCurrentPosition(
+    function (pos) {
+      escolherLocal({ lat: pos.coords.latitude, lon: pos.coords.longitude, origem: "gps" },
+        "Vai salvar na tua localização de agora (" +
+        fmt(pos.coords.latitude, 4) + ", " + fmt(pos.coords.longitude, 4) + ").");
+    },
+    function () {
+      erroFormPonto("Não consegui o GPS. Libera a localização no navegador ou usa o ponto atual do app.");
+      atualizarOpcaoLocalAtual();
+    },
+    { timeout: 12000 }
+  );
+});
+$("formPonto").addEventListener("submit", function (e) {
+  e.preventDefault();
+  var btn = $("btnSalvarPonto");
+  if (btn.disabled) return;
+  var resultado = validarNovoPonto(
+    $("pontoNome").value, $("pontoAutor").value,
+    $("pontoDescricao").value, pontoLocalEscolhido, compartilharEscolhido);
+  if (resultado.erro) { erroFormPonto(resultado.erro); return; }
+  // freio anti-rajada: um ponto a cada 20 segundos neste aparelho
+  var ultimo = 0;
+  try { ultimo = +localStorage.getItem("barometro_dom_ultimo_ponto") || 0; } catch (err) {}
+  if (Date.now() - ultimo < 20000) {
+    erroFormPonto("Calma, meu brother: espera uns segundinhos entre um ponto e outro.");
+    return;
+  }
+  erroFormPonto("");
+  btn.disabled = true;
+  btn.textContent = "Salvando…";
+  var novo = resultado.ponto;
+  try {
+    localStorage.setItem("barometro_dom_autor", novo.autor);
+    localStorage.setItem("barometro_dom_ultimo_ponto", String(Date.now()));
+  } catch (err) {}
+
+  var concluir = function (mensagem) {
+    btn.disabled = false;
+    escolherVisibilidade(true);
+    $("pontoNome").value = ""; $("pontoDescricao").value = "";
+    $("formPonto").classList.add("oculto");
+    $("btnAbrirFormPonto").textContent = "➕ Adicionar um ponto de pesca";
+    mostrarStatusPontos(); renderPontos();
+    $("pontosStatus").textContent = mensagem;
+    $("pontosStatus").scrollIntoView({ behavior: "smooth", block: "center" });
+  };
+  var guardarLocal = function (mensagem) {
+    novo.criado_em = new Date().toISOString();
+    pontosLocais.unshift(novo);
+    guardarPontosLocais();
+    concluir(mensagem);
+  };
+
+  if (novo.compartilhar !== true) {
+    // Guardar só pra mim: fica neste aparelho, nunca sobe pra lista.
+    guardarLocal("🔒 Ponto guardado só pra ti, " + novo.autor +
+      ". Ele fica neste aparelho e ninguém vê.");
+    return;
+  }
+  if (!pontosConectado()) {
+    guardarLocal("📱 Ponto salvo neste aparelho, " + novo.autor +
+      ". Quando a lista compartilhada conectar, ele sobe pra galera sozinho.");
+    return;
+  }
+  enviarPonto(novo).then(function (salvo) {
+    pontosCompartilhados.unshift(salvo);
+    concluir("🎣 Ponto salvo pra galera, " + novo.autor + "! Já aparece na lista com teu nome.");
+  }).catch(function () {
+    guardarLocal("⚠️ Não consegui enviar agora (internet?). Ponto guardado neste aparelho, " +
+      novo.autor + " — ele sobe sozinho na próxima abertura com internet.");
+  });
+});
 
 // ---------- trocar o ponto ----------
 function definirPonto(nome, lat, lon) {

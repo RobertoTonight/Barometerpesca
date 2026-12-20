@@ -6,6 +6,29 @@ queda da pressão, peixinho de língua de fora na hora do peixe, gráfico das ú
 Sem propaganda, sem rastreamento. Dados do [Open-Meteo](https://open-meteo.com)
 (grátis, sem chave), buscados direto do navegador.
 
+Novidades 20/12/2026:
+
+- **🎣 Pontos de pesca da galera** — lista aberta: qualquer um adiciona ponto
+  (nome do lugar, bom pra quê, localização pelo ponto atual do app ou GPS),
+  mas **quem colocou fica identificado** (nome obrigatório, aparece no ponto),
+  pra ninguém fazer merda escondido. Cada ponto tem botão "Ver pressão e
+  maré aqui" e "Abrir no mapa". Banco compartilhado: Supabase grátis, tabela
+  `pontos_pesca` (SQL pronto em `supabase-pontos.sql`); público só lê e
+  adiciona (RLS), ninguém apaga/edita pela página — apagar ponto ruim só o
+  dono, pelo painel do Supabase. Sem link nos campos (anti-spam), limites de
+  tamanho no formulário e no banco, freio de 20s entre pontos no aparelho.
+  Enquanto `SUPABASE_URL`/`SUPABASE_CHAVE_PUBLICA` no topo do `index.html`
+  estiverem vazios (ou sem internet), o ponto fica salvo neste aparelho,
+  rotulado "neste aparelho", e sobe sozinho quando conectar.
+  **Pra conectar:** rodar `supabase-pontos.sql` no SQL Editor do projeto e
+  preencher URL + chave **pública** (publishable/anon) no topo do script —
+  nunca a chave secreta.
+- **🌅 Nascer e pôr do sol** — horários de hoje (Open-Meteo `daily`) junto da
+  fase da lua.
+- Diário de capturas (foto/peso/comprimento, ideia do Fishing Points) ficou
+  pra próxima versão: foto pede armazenamento de imagem e incha o app;
+  pontos + sol primeiro, simples como a galera elogiou.
+
 Novidades (pedido do grupo de pesca):
 
 - **🌊 Tábua de marés** — maré enchendo/vazando agora, horários e alturas da maré
@@ -73,3 +96,4 @@ Abre o link no Chrome do celular → menu (⋮) → **Instalar aplicativo** /
 - `index.html` — o app inteiro (HTML + CSS + JS, sem dependências)
 - `manifest.json` + `sw.js` + `icon.svg` — instalação na tela inicial (PWA)
 - `README.md` — este arquivo
+- `supabase-pontos.sql` — SQL da tabela de pontos (rodar uma vez no Supabase; não precisa subir pro GitHub, mas não faz mal)
