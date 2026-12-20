@@ -120,6 +120,9 @@
     background: #1f454e; color: #fff; text-decoration: none; display: inline-block;
   }
   .ponto-acoes .principal { background: #1d9e75; }
+  .ponto-acoes .perigo { background: #7f2d2d; }
+  .form-titulo { font-size: 18px; font-weight: 800; margin-bottom: 4px; }
+  .form-ponto input[readonly] { opacity: .65; }
   .pontos-vazio { text-align: center; color: #8aa8a2; font-size: 15px; padding: 18px 8px 8px; line-height: 1.55; }
   .btn-largo { width: 100%; margin-top: 14px; padding: 15px 16px; font-size: 17px; }
   .form-ponto { margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(127,209,192,.16); }
@@ -213,7 +216,7 @@
     <line id="agulha" x1="130" y1="145" x2="130" y2="58" stroke="#fff" stroke-width="5" stroke-linecap="round"
           style="transform-origin:130px 145px; transition: transform 1.2s ease;"/>
     <circle cx="130" cy="145" r="10" fill="#f97316"/>
-    <text x="130" y="164" text-anchor="middle" font-size="12" fill="#8aa8a2">990 · 1002,5 · 1015 hPa</text>
+    <text x="130" y="164" text-anchor="middle" font-size="12" fill="#8aa8a2">1000 · 1010 · 1020 hPa</text>
   </svg>
 </div>
 
@@ -267,7 +270,9 @@
 <div class="pontos-box">
   <div class="pontos-intro">
     Ponto bom se compartilha com nome: quem colocou fica identificado,
-    pra ninguém fazer merda escondido. E ponto secreto tu guarda só pra ti. 🎣
+    pra ninguém fazer merda escondido. E ponto secreto tu guarda só pra ti.
+    Colocou errado? No teu aparelho aparecem os botões de mudar e apagar
+    o teu ponto — o dos outros, ninguém mexe. 🎣
   </div>
   <div class="pontos-status" id="pontosStatus">Carregando os pontos…</div>
   <div id="pontosLista"></div>
@@ -275,6 +280,7 @@
   <button class="btn-largo" id="btnAbrirFormPonto" type="button">➕ Adicionar um ponto de pesca</button>
 
   <form class="form-ponto oculto" id="formPonto" novalidate>
+    <div class="form-titulo oculto" id="formPontoTitulo"></div>
     <label for="pontoNome">Nome do ponto *</label>
     <input id="pontoNome" type="text" maxlength="60" autocomplete="off"
            placeholder="Ex.: Ponto do Rosalino">
@@ -283,19 +289,21 @@
     <label for="pontoAutor">Teu nome *</label>
     <input id="pontoAutor" type="text" maxlength="40" autocomplete="name"
            placeholder="Ex.: Roberto">
-    <div class="form-ajuda">Obrigatório: teu nome aparece junto do ponto.</div>
+    <div class="form-ajuda" id="pontoAutorAjuda">Obrigatório: teu nome aparece junto do ponto.</div>
 
     <label for="pontoDescricao">Bom pra quê?</label>
     <textarea id="pontoDescricao" maxlength="200"
       placeholder="Ex.: Bom pra pescada na maré enchendo, isca de camarão."></textarea>
     <div class="form-ajuda">Peixe, maré, isca, horário… até 200 letras. Sem link.</div>
 
-    <label>Quem pode ver esse ponto? *</label>
-    <div class="visibilidade-opcoes">
-      <button type="button" id="btnCompartilhar" class="escolhido">🌐 Compartilhar com a galera
-        <span class="sub-opcao">Todo mundo vê, com teu nome junto do ponto.</span></button>
-      <button type="button" id="btnSoPraMim">🔒 Guardar só pra mim
-        <span class="sub-opcao">Fica só neste aparelho. Ninguém vê, nunca sobe pra lista.</span></button>
+    <div id="blocoVisibilidade">
+      <label>Quem pode ver esse ponto? *</label>
+      <div class="visibilidade-opcoes">
+        <button type="button" id="btnCompartilhar" class="escolhido">🌐 Compartilhar com a galera
+          <span class="sub-opcao">Todo mundo vê, com teu nome junto do ponto.</span></button>
+        <button type="button" id="btnSoPraMim">🔒 Guardar só pra mim
+          <span class="sub-opcao">Fica só neste aparelho. Ninguém vê, nunca sobe pra lista.</span></button>
+      </div>
     </div>
 
     <label>Onde fica o ponto? *</label>
@@ -337,8 +345,10 @@
 // Banco compartilhado (Supabase, grátis), tabela public.pontos_pesca no
 // projeto do Culinark. A chave abaixo é a PÚBLICA (publishable — feita pra
 // ficar no navegador; quem protege é a regra do banco: público só lê e
-// adiciona, ninguém apaga nem edita pela página). NUNCA colocar aqui a
-// chave secreta (service_role / sb_secret_): essa apaga tudo.
+// adiciona direto na tabela, apagar/editar só o DONO do ponto, pelas
+// funções apagar_ponto/editar_ponto com o segredo guardado no aparelho
+// dele — ver supabase-pontos-dono.sql). NUNCA colocar aqui a chave
+// secreta (service_role / sb_secret_): essa apaga tudo.
 // Ponto "guardar só pra mim" nunca sai do aparelho (localStorage).
 var SUPABASE_URL = "https://ivqqunnuvvwarugxnvxn.supabase.co";
 var SUPABASE_CHAVE_PUBLICA = "sb_publishable_EP_CZXuiMRBMT_OZ8xQnvw_hEIUw1jP";
@@ -400,12 +410,13 @@ function corDaQueda(queda) {
 }
 
 // ---------- medidor analógico ----------
-// Escala curta de propósito (990–1015 hPa): é a faixa onde a pressão
-// daqui vive, então uma quedinha de poucos hPa já mexe a agulha de verdade.
-var MEDIDOR_MIN = 990, MEDIDOR_MAX = 1015;
+// Escala curta de propósito (1000–1020 hPa): conferido em 20/12/2026,
+// São Luís em 2026 inteiro foi de 1005,2 a 1017,7 hPa — a escala cobre
+// o ano com folga e uma quedinha de poucos hPa já mexe a agulha.
+var MEDIDOR_MIN = 1000, MEDIDOR_MAX = 1020;
 (function marcas() {
   var g = $("marcas"), ns = "http://www.w3.org/2000/svg";
-  [990, 995, 1000, 1005, 1010, 1015].forEach(function (p) {
+  [1000, 1005, 1010, 1015, 1020].forEach(function (p) {
     var ang = Math.PI * (1 - (p - MEDIDOR_MIN) / (MEDIDOR_MAX - MEDIDOR_MIN));
     var x = 130 + 86 * Math.cos(ang), y = 145 - 86 * Math.sin(ang);
     var t = document.createElementNS(ns, "text");
@@ -416,7 +427,7 @@ var MEDIDOR_MIN = 990, MEDIDOR_MAX = 1015;
   });
 })();
 function moverAgulha(pressao) {
-  // clamp nas pontas: fora de 990–1015 a agulha encosta no fim da escala
+  // clamp nas pontas: fora de 1000–1020 a agulha encosta no fim da escala
   var p = Math.max(MEDIDOR_MIN, Math.min(MEDIDOR_MAX, pressao));
   var graus = -90 + ((p - MEDIDOR_MIN) / (MEDIDOR_MAX - MEDIDOR_MIN)) * 180;
   $("agulha").style.transform = "rotate(" + graus + "deg)";
@@ -991,15 +1002,41 @@ function mostrarMare(d, latMare, lonMare, usouReferencia) {
 // Aberto pra todo mundo adicionar, mas identificado: nome de quem colocou
 // é obrigatório e aparece no ponto. Sem cadastro, sem senha.
 // Quem adiciona escolhe: compartilhar com a galera (tabela no Supabase;
-// público só lê e adiciona, apagar ou editar só o dono do banco, pelo
-// painel) ou guardar só pra si (localStorage, nunca sai do aparelho,
-// nunca sobe sozinho). Ponto compartilhado que falhou no envio (sem
-// internet) fica guardado e sobe na próxima abertura — só esse tipo.
+// público só lê e adiciona direto) ou guardar só pra si (localStorage,
+// nunca sai do aparelho, nunca sobe sozinho). Ponto compartilhado que
+// falhou no envio (sem internet) fica guardado e sobe na próxima
+// abertura — só esse tipo.
+// Dono apaga/muda o SEU ponto: ao compartilhar, o app inventa um segredo
+// aleatório, guarda ele só neste aparelho (barometro_dom_pontos_meus:
+// id do ponto -> segredo) e manda pro banco só o SHA-256 dele
+// (dono_hash). Apagar/mudar chama as funções apagar_ponto/editar_ponto
+// no banco, que conferem o segredo daquela linha. Sem o segredo (outro
+// aparelho, ponto antigo), não apaga nem muda — só o Roberto, pelo
+// painel. O segredo em si nunca sai do aparelho.
 var pontosCompartilhados = [];
 var pontosLocais = [];       // neste aparelho: privados + compartilhados pendentes
+var pontosMeus = {};         // id no banco -> segredo do dono (só neste aparelho)
 var pontosCarregando = false;
 var pontoLocalEscolhido = null; // { lat, lon, origem: "atual" | "gps" }
 var compartilharEscolhido = true; // padrão do formulário: compartilhar
+var editandoPonto = null;    // null | { tipo:"banco", id, segredo, autor }
+                             //      | { tipo:"local", cliente_id, autor, compartilhar }
+try {
+  var meusSalvos = JSON.parse(localStorage.getItem("barometro_dom_pontos_meus") || "{}");
+  if (meusSalvos && typeof meusSalvos === "object" && !Array.isArray(meusSalvos)) {
+    Object.keys(meusSalvos).forEach(function (id) {
+      if (typeof meusSalvos[id] === "string" && meusSalvos[id].length >= 16) {
+        pontosMeus[id] = meusSalvos[id];
+      }
+    });
+  }
+} catch (e) { pontosMeus = {}; }
+function guardarPontosMeus() {
+  try { localStorage.setItem("barometro_dom_pontos_meus", JSON.stringify(pontosMeus)); } catch (e) {}
+}
+function segredoDoPonto(id) {
+  return (id !== null && id !== undefined && pontosMeus[String(id)]) || null;
+}
 try {
   var locaisSalvos = JSON.parse(localStorage.getItem("barometro_dom_pontos_locais") || "[]");
   if (Array.isArray(locaisSalvos)) {
@@ -1032,6 +1069,32 @@ function novoClienteId() {
   if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
   return "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
 }
+function novoSegredo() {
+  // Segredo do dono: aleatório forte, mora só neste aparelho.
+  if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  if (window.crypto && crypto.getRandomValues) {
+    var bytes = new Uint8Array(16);
+    crypto.getRandomValues(bytes);
+    return Array.prototype.map.call(bytes, function (b) {
+      return ("0" + b.toString(16)).slice(-2);
+    }).join("");
+  }
+  return novoClienteId() + novoClienteId();
+}
+function hashSegredo(segredo) {
+  // SHA-256 em hex, igual ao encode(sha256(...),'hex') do banco.
+  // Sem crypto.subtle (contexto inseguro), devolve null e o ponto sobe
+  // sem dono registrado — degrada sem travar o compartilhamento.
+  if (!segredo || !(window.crypto && crypto.subtle && crypto.subtle.digest)) {
+    return Promise.resolve(null);
+  }
+  var dados = new TextEncoder().encode(segredo);
+  return crypto.subtle.digest("SHA-256", dados).then(function (buf) {
+    return Array.prototype.map.call(new Uint8Array(buf), function (b) {
+      return ("0" + b.toString(16)).slice(-2);
+    }).join("");
+  }).catch(function () { return null; });
+}
 // Validação única do formulário (também é a regra do banco, via SQL).
 // Devolve { erro: "..." } ou { ponto: {...} } já limpo e cortado no limite.
 function validarNovoPonto(nome, autor, descricao, local, compartilhar) {
@@ -1047,12 +1110,16 @@ function validarNovoPonto(nome, autor, descricao, local, compartilhar) {
       Math.abs(local.lat) > 90 || Math.abs(local.lon) > 180) {
     return { erro: "Escolhe onde fica o ponto: ponto atual do app ou teu GPS." };
   }
-  return { ponto: {
+  var ponto = {
     cliente_id: novoClienteId(), nome: nome, autor: autor, descricao: descricao,
     compartilhar: compartilhar === true,
     lat: Math.round(local.lat * 100000) / 100000,
     lon: Math.round(local.lon * 100000) / 100000
-  } };
+  };
+  // Ponto compartilhado nasce com segredo do dono (guardado neste
+  // aparelho; pro banco vai só o hash). Privado não precisa.
+  if (ponto.compartilhar) ponto.segredo = novoSegredo();
+  return { ponto: ponto };
 }
 function guardarPontosLocais() {
   try { localStorage.setItem("barometro_dom_pontos_locais", JSON.stringify(pontosLocais)); } catch (e) {}
@@ -1086,7 +1153,7 @@ function mostrarStatusPontos() {
   } else {
     el.classList.add("ok");
     el.textContent = "🌐 Lista aberta da galera: todo mundo vê, todo mundo pode adicionar — com nome. " +
-      "Ponto 🔒 é só teu, fica neste aparelho.";
+      "Ponto teu dá pra mudar/apagar neste aparelho. Ponto 🔒 é só teu, fica aqui.";
   }
 }
 
@@ -1096,11 +1163,12 @@ function cartaoPonto(p, nesteAparelho) {
   var card = document.createElement("div"); card.className = "ponto-card";
   var nome = document.createElement("div"); nome.className = "ponto-nome";
   nome.textContent = "📍 " + p.nome;
+  var segredo = nesteAparelho ? null : segredoDoPonto(p.id);
   var autor = document.createElement("div"); autor.className = "ponto-autor";
   autor.textContent = "por " + p.autor +
     (nesteAparelho
       ? (p.compartilhar === true ? " · 📱 neste aparelho, esperando subir" : " · 🔒 só pra mim")
-      : "");
+      : (segredo ? " · ✏️ teu ponto" : ""));
   card.appendChild(nome); card.appendChild(autor);
   if (p.descricao) {
     var desc = document.createElement("div"); desc.className = "ponto-desc";
@@ -1130,12 +1198,33 @@ function cartaoPonto(p, nesteAparelho) {
   mapa.target = "_blank"; mapa.rel = "noopener noreferrer";
   acoes.appendChild(usar); acoes.appendChild(mapa);
   if (nesteAparelho) {
-    var apagar = document.createElement("button");
-    apagar.type = "button"; apagar.textContent = "🗑️ Apagar deste aparelho";
-    apagar.addEventListener("click", function () {
+    // Ponto deste aparelho (privado ou esperando subir): dono muda/apaga
+    // aqui mesmo, sem banco envolvido.
+    var mudarLocal = document.createElement("button");
+    mudarLocal.type = "button"; mudarLocal.textContent = "✏️ Mudar";
+    mudarLocal.addEventListener("click", function () { abrirEdicaoLocal(p); });
+    acoes.appendChild(mudarLocal);
+    var apagarLocal = document.createElement("button");
+    apagarLocal.type = "button"; apagarLocal.className = "perigo";
+    apagarLocal.textContent = "🗑️ Apagar deste aparelho";
+    apagarLocal.addEventListener("click", function () {
+      if (!window.confirm("Apagar este ponto deste aparelho?")) return;
       pontosLocais = pontosLocais.filter(function (x) { return x.cliente_id !== p.cliente_id; });
       guardarPontosLocais(); mostrarStatusPontos(); renderPontos();
     });
+    acoes.appendChild(apagarLocal);
+  } else if (segredo) {
+    // Ponto compartilhado DESTE aparelho (segredo guardado aqui):
+    // dono muda/apaga pra todo mundo, via função do banco que confere
+    // o segredo. Ponto dos outros não mostra botão nenhum.
+    var mudar = document.createElement("button");
+    mudar.type = "button"; mudar.textContent = "✏️ Mudar";
+    mudar.addEventListener("click", function () { abrirEdicaoBanco(p, segredo); });
+    acoes.appendChild(mudar);
+    var apagar = document.createElement("button");
+    apagar.type = "button"; apagar.className = "perigo";
+    apagar.textContent = "🗑️ Apagar";
+    apagar.addEventListener("click", function () { apagarPontoBanco(p, segredo, apagar); });
     acoes.appendChild(apagar);
   }
   card.appendChild(acoes);
@@ -1181,21 +1270,108 @@ function normalizarPontoBanco(linha) {
 }
 function enviarPonto(p) {
   // Só ponto que a pessoa escolheu compartilhar chega aqui. Privado, nunca.
+  // Devolve { salvo, comDono }: comDono=true quando o hash do segredo foi
+  // aceito pelo banco e este aparelho ficou dono (pode mudar/apagar).
   if (p.compartilhar !== true) return Promise.reject(new Error("ponto privado não sobe"));
-  return fetch(urlPontos(), {
-    method: "POST",
-    headers: Object.assign({}, cabecalhosPontos(), { "Prefer": "return=representation" }),
-    body: JSON.stringify({
-      nome: p.nome, autor: p.autor, descricao: p.descricao,
-      latitude: p.lat, longitude: p.lon
-    })
-  }).then(function (r) {
-    if (!r.ok) throw new Error("HTTP " + r.status);
-    return r.json();
-  }).then(function (linhas) {
-    var salvo = linhas && linhas[0] ? normalizarPontoBanco(linhas[0]) : null;
-    return salvo || p;
+  // Ponto pendente de antes desta função existir ganha segredo agora,
+  // pra nascer com dono quando subir.
+  if (!p.segredo) p.segredo = novoSegredo();
+  var corpoBase = {
+    nome: p.nome, autor: p.autor, descricao: p.descricao,
+    latitude: p.lat, longitude: p.lon
+  };
+  var postar = function (corpo) {
+    return fetch(urlPontos(), {
+      method: "POST",
+      headers: Object.assign({}, cabecalhosPontos(), { "Prefer": "return=representation" }),
+      body: JSON.stringify(corpo)
+    });
+  };
+  var concluirEnvio = function (r, comHash) {
+    return r.json().then(function (linhas) {
+      var salvo = linhas && linhas[0] ? normalizarPontoBanco(linhas[0]) : null;
+      salvo = salvo || p;
+      var comDono = !!(comHash && salvo.id !== null && salvo.id !== undefined);
+      if (comDono) {
+        pontosMeus[String(salvo.id)] = p.segredo;
+        guardarPontosMeus();
+      }
+      return { salvo: salvo, comDono: comDono };
+    });
+  };
+  return hashSegredo(p.segredo).then(function (hash) {
+    if (!hash) {
+      return postar(corpoBase).then(function (r) {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return concluirEnvio(r, false);
+      });
+    }
+    var corpoComDono = Object.assign({}, corpoBase, { dono_hash: hash });
+    return postar(corpoComDono).then(function (r) {
+      if (r.ok) return concluirEnvio(r, true);
+      // Banco ainda sem a coluna dono_hash (migração não rodou): tenta
+      // sem o hash pra não travar o compartilhamento. O ponto sobe, mas
+      // sem dono neste aparelho — quem chama avisa isso na mensagem.
+      return postar(corpoBase).then(function (r2) {
+        if (!r2.ok) throw new Error("HTTP " + r2.status);
+        return concluirEnvio(r2, false);
+      });
+    });
   });
+}
+function urlRpc(nome) {
+  return SUPABASE_URL.replace(/\/+$/, "") + "/rest/v1/rpc/" + nome;
+}
+function chamarRpc(nome, corpo) {
+  // Funções apagar_ponto/editar_ponto do banco. Devolve true/false do
+  // banco; rejeita com erro.http quando a função ainda não existe
+  // (migração não rodou) ou a rede falhou — quem chama avisa honesto.
+  return fetch(urlRpc(nome), {
+    method: "POST",
+    headers: cabecalhosPontos(),
+    body: JSON.stringify(corpo)
+  }).then(function (r) {
+    if (!r.ok) {
+      var erro = new Error("HTTP " + r.status);
+      erro.http = r.status;
+      throw erro;
+    }
+    return r.json();
+  }).then(function (resposta) { return resposta === true; });
+}
+function avisoPontos(mensagem, erro) {
+  var el = $("pontosStatus");
+  el.className = "pontos-status" + (erro ? " erro" : " ok");
+  el.textContent = mensagem;
+  el.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+function apagarPontoBanco(p, segredo, botao) {
+  if (!window.confirm("Apagar este ponto pra todo mundo?\n\n" + p.nome +
+      "\n\nIsso não tem volta.")) return;
+  botao.disabled = true;
+  botao.textContent = "Apagando…";
+  chamarRpc("apagar_ponto", { p_id: p.id, p_segredo: segredo })
+    .then(function (apagou) {
+      if (!apagou) {
+        botao.disabled = false; botao.textContent = "🗑️ Apagar";
+        avisoPontos("⚠️ Não consegui apagar: o banco não reconheceu este aparelho " +
+          "como dono deste ponto. Nada foi apagado.", true);
+        return;
+      }
+      delete pontosMeus[String(p.id)];
+      guardarPontosMeus();
+      pontosCompartilhados = pontosCompartilhados.filter(function (x) { return x.id !== p.id; });
+      mostrarStatusPontos(); renderPontos();
+      avisoPontos("🗑️ Ponto apagado pra todo mundo: " + p.nome + ".", false);
+    })
+    .catch(function (erro) {
+      botao.disabled = false; botao.textContent = "🗑️ Apagar";
+      avisoPontos(erro && erro.http
+        ? "⚠️ Apagar/mudar ponto ainda não foi liberado no banco. " +
+          "O ponto continua na lista, nada se perdeu."
+        : "⚠️ Não consegui falar com o banco agora (internet?). " +
+          "O ponto continua na lista; tenta de novo com internet.", true);
+    });
 }
 function sincronizarPontosLocais() {
   // Sobe só compartilhado pendente (falhou sem internet). Privado, jamais.
@@ -1203,6 +1379,9 @@ function sincronizarPontosLocais() {
   if (!pontosConectado() || !fila.length) return Promise.resolve();
   var passo = function (i) {
     if (i >= fila.length) return Promise.resolve();
+    // Garante segredo do dono e guarda antes de tentar subir, pra o
+    // mesmo segredo valer se a tentativa falhar e repetir depois.
+    if (!fila[i].segredo) { fila[i].segredo = novoSegredo(); guardarPontosLocais(); }
     return enviarPonto(fila[i]).then(function () {
       pontosLocais = pontosLocais.filter(function (x) { return x.cliente_id !== fila[i].cliente_id; });
       guardarPontosLocais();
@@ -1266,22 +1445,66 @@ function escolherVisibilidade(compartilhar) {
 }
 $("btnCompartilhar").addEventListener("click", function () { escolherVisibilidade(true); });
 $("btnSoPraMim").addEventListener("click", function () { escolherVisibilidade(false); });
+function limparEdicao() {
+  editandoPonto = null;
+  $("formPontoTitulo").classList.add("oculto");
+  $("pontoAutor").readOnly = false;
+  $("pontoAutorAjuda").textContent = "Obrigatório: teu nome aparece junto do ponto.";
+  $("blocoVisibilidade").classList.remove("oculto");
+}
+function prepararFormEdicao(p, titulo) {
+  $("formPonto").classList.remove("oculto");
+  $("btnAbrirFormPonto").textContent = "✖️ Fechar o formulário";
+  var tituloEl = $("formPontoTitulo");
+  tituloEl.textContent = titulo;
+  tituloEl.classList.remove("oculto");
+  $("pontoNome").value = p.nome;
+  $("pontoDescricao").value = p.descricao || "";
+  $("pontoAutor").value = p.autor;
+  $("pontoAutor").readOnly = true; // nome de quem colocou não muda
+  $("pontoAutorAjuda").textContent = "Teu nome fica como está: quem colocou o ponto não muda.";
+  $("blocoVisibilidade").classList.add("oculto"); // compartilhar/privado não muda na edição
+  $("btnLocalAtual").textContent = "📍 Usar o ponto atual do app (" + ponto.nome + ")";
+  escolherLocal({ lat: p.lat, lon: p.lon, origem: "ponto" },
+    "Vai manter onde está (" + fmt(p.lat, 4) + ", " + fmt(p.lon, 4) +
+    "). Pra mudar o lugar, usa o ponto atual do app ou teu GPS.");
+  erroFormPonto("");
+  $("btnSalvarPonto").disabled = false;
+  $("btnSalvarPonto").textContent = "Salvar mudanças";
+  $("formPonto").scrollIntoView({ behavior: "smooth", block: "start" });
+  $("pontoNome").focus();
+}
+function abrirEdicaoBanco(p, segredo) {
+  editandoPonto = { tipo: "banco", id: p.id, segredo: segredo, autor: p.autor };
+  prepararFormEdicao(p, "✏️ Mudar teu ponto (vale pra galera toda)");
+}
+function abrirEdicaoLocal(p) {
+  editandoPonto = { tipo: "local", cliente_id: p.cliente_id, autor: p.autor,
+    compartilhar: p.compartilhar === true };
+  prepararFormEdicao(p, p.compartilhar === true
+    ? "✏️ Mudar teu ponto (ainda esperando subir)"
+    : "✏️ Mudar teu ponto 🔒 só pra ti");
+}
 $("btnAbrirFormPonto").addEventListener("click", function () {
   var form = $("formPonto");
   var abrindo = form.classList.contains("oculto");
   form.classList.toggle("oculto", !abrindo);
   this.textContent = abrindo ? "✖️ Fechar o formulário" : "➕ Adicionar um ponto de pesca";
   if (abrindo) {
+    limparEdicao();
     erroFormPonto("");
     escolherVisibilidade(true); // padrão: compartilhar
     atualizarOpcaoLocalAtual();
     try { $("pontoAutor").value = localStorage.getItem("barometro_dom_autor") || ""; } catch (e) {}
     $("pontoNome").focus();
+  } else {
+    limparEdicao();
   }
 });
 $("btnCancelarPonto").addEventListener("click", function () {
   $("formPonto").classList.add("oculto");
   $("btnAbrirFormPonto").textContent = "➕ Adicionar um ponto de pesca";
+  limparEdicao();
   erroFormPonto("");
 });
 $("btnLocalAtual").addEventListener("click", atualizarOpcaoLocalAtual);
@@ -1302,10 +1525,74 @@ $("btnLocalGps").addEventListener("click", function () {
     { timeout: 12000 }
   );
 });
+function salvarEdicaoPonto(btn) {
+  var edicao = editandoPonto;
+  var resultado = validarNovoPonto(
+    $("pontoNome").value, edicao.autor,
+    $("pontoDescricao").value, pontoLocalEscolhido,
+    edicao.tipo === "banco" || edicao.compartilhar === true);
+  if (resultado.erro) { erroFormPonto(resultado.erro); return; }
+  var mudado = resultado.ponto;
+  var concluirEdicao = function (mensagem) {
+    limparEdicao();
+    $("pontoNome").value = ""; $("pontoDescricao").value = "";
+    $("formPonto").classList.add("oculto");
+    $("btnAbrirFormPonto").textContent = "➕ Adicionar um ponto de pesca";
+    btn.disabled = false;
+    escolherVisibilidade(true);
+    mostrarStatusPontos(); renderPontos();
+    avisoPontos(mensagem, false);
+  };
+  erroFormPonto("");
+  if (edicao.tipo === "local") {
+    // Privado ou esperando subir: muda só neste aparelho. Privado
+    // continua privado, nunca sobe por causa da edição.
+    var achou = false;
+    pontosLocais.forEach(function (x) {
+      if (x.cliente_id === edicao.cliente_id) {
+        x.nome = mudado.nome; x.descricao = mudado.descricao;
+        x.lat = mudado.lat; x.lon = mudado.lon;
+        achou = true;
+      }
+    });
+    if (!achou) { erroFormPonto("Não achei esse ponto neste aparelho. Fecha e abre a lista."); return; }
+    guardarPontosLocais();
+    concluirEdicao("✏️ Ponto mudado: " + mudado.nome + ".");
+    return;
+  }
+  // Compartilhado: banco confere o segredo do dono antes de mudar.
+  btn.disabled = true;
+  btn.textContent = "Salvando…";
+  chamarRpc("editar_ponto", {
+    p_id: edicao.id, p_segredo: edicao.segredo,
+    p_nome: mudado.nome, p_descricao: mudado.descricao,
+    p_latitude: mudado.lat, p_longitude: mudado.lon
+  }).then(function (mudou) {
+    if (!mudou) {
+      btn.disabled = false; btn.textContent = "Salvar mudanças";
+      erroFormPonto("Não consegui mudar: o banco não reconheceu este aparelho " +
+        "como dono deste ponto. Nada foi mudado.");
+      return;
+    }
+    pontosCompartilhados.forEach(function (x) {
+      if (x.id === edicao.id) {
+        x.nome = mudado.nome; x.descricao = mudado.descricao;
+        x.lat = mudado.lat; x.lon = mudado.lon;
+      }
+    });
+    concluirEdicao("✏️ Ponto mudado pra galera toda: " + mudado.nome + ".");
+  }).catch(function (erro) {
+    btn.disabled = false; btn.textContent = "Salvar mudanças";
+    erroFormPonto(erro && erro.http
+      ? "Mudar/apagar ponto ainda não foi liberado no banco. Nada foi mudado, tenta depois."
+      : "Não consegui falar com o banco agora (internet?). Nada foi mudado; tenta de novo com internet.");
+  });
+}
 $("formPonto").addEventListener("submit", function (e) {
   e.preventDefault();
   var btn = $("btnSalvarPonto");
   if (btn.disabled) return;
+  if (editandoPonto) { salvarEdicaoPonto(btn); return; }
   var resultado = validarNovoPonto(
     $("pontoNome").value, $("pontoAutor").value,
     $("pontoDescricao").value, pontoLocalEscolhido, compartilharEscolhido);
@@ -1354,9 +1641,12 @@ $("formPonto").addEventListener("submit", function (e) {
       ". Quando a lista compartilhada conectar, ele sobe pra galera sozinho.");
     return;
   }
-  enviarPonto(novo).then(function (salvo) {
-    pontosCompartilhados.unshift(salvo);
-    concluir("🎣 Ponto salvo pra galera, " + novo.autor + "! Já aparece na lista com teu nome.");
+  enviarPonto(novo).then(function (envio) {
+    pontosCompartilhados.unshift(envio.salvo);
+    concluir("🎣 Ponto salvo pra galera, " + novo.autor + "! Já aparece na lista com teu nome." +
+      (envio.comDono
+        ? " Neste aparelho tu consegue mudar/apagar ele depois."
+        : " (Mudar/apagar por este aparelho ainda não foi liberado no banco.)"));
   }).catch(function () {
     guardarLocal("⚠️ Não consegui enviar agora (internet?). Ponto guardado neste aparelho, " +
       novo.autor + " — ele sobe sozinho na próxima abertura com internet.");

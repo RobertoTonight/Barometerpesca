@@ -12,10 +12,17 @@ Novidades 20/12/2026:
   (nome do lugar, bom pra quê, localização pelo ponto atual do app ou GPS),
   mas **quem colocou fica identificado** (nome obrigatório, aparece no ponto),
   pra ninguém fazer merda escondido. Cada ponto tem botão "Ver pressão e
-  maré aqui" e "Abrir no mapa". Banco compartilhado: Supabase grátis, tabela
+  maré aqui" e "Como chegar (mapa)" (rota de onde a pessoa está até o
+  ponto). Banco compartilhado: Supabase grátis, tabela
   `pontos_pesca` (SQL pronto em `supabase-pontos.sql`); público só lê e
-  adiciona (RLS), ninguém apaga/edita pela página — apagar ponto ruim só o
-  dono, pelo painel do Supabase. Sem link nos campos (anti-spam), limites de
+  adiciona direto na tabela (RLS). **Quem colocou pode mudar/apagar o seu
+  ponto** (pedido do Roberto, 20/12): sem conta nem senha — ao compartilhar,
+  o app gera um segredo aleatório, guarda ele só no aparelho e manda pro
+  banco só o SHA-256 (`dono_hash`); apagar/mudar passa pelas funções
+  `apagar_ponto`/`editar_ponto` (`supabase-pontos-dono.sql`, rodar uma vez),
+  que conferem o segredo daquela linha. Ponto dos outros segue impossível
+  de mexer pela página; ponto antigo (sem segredo) ou aparelho trocado/perdido
+  só apaga pelo painel do Supabase. Sem link nos campos (anti-spam), limites de
   tamanho no formulário e no banco, freio de 20s entre pontos no aparelho.
   Enquanto `SUPABASE_URL`/`SUPABASE_CHAVE_PUBLICA` no topo do `index.html`
   estiverem vazios (ou sem internet), o ponto fica salvo neste aparelho,
@@ -97,3 +104,4 @@ Abre o link no Chrome do celular → menu (⋮) → **Instalar aplicativo** /
 - `manifest.json` + `sw.js` + `icon.svg` — instalação na tela inicial (PWA)
 - `README.md` — este arquivo
 - `supabase-pontos.sql` — SQL da tabela de pontos (rodar uma vez no Supabase; não precisa subir pro GitHub, mas não faz mal)
+- `supabase-pontos-dono.sql` — SQL do dono do ponto (coluna `dono_hash` + funções `apagar_ponto`/`editar_ponto`; rodar uma vez depois do anterior)
