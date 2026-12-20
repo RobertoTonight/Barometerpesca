@@ -54,9 +54,11 @@ Novidades (pedido do grupo de pesca):
   referência da costa; em outro lugar, anéis de até ~40 km ao redor) e a
   calibração/nota seguem o ponto realmente usado. "Sem maré" só pra
   interior de verdade (ex.: Brasília), nomeando o ponto atual.
-- **🧭 Reloginho com escala curta** — o medidor analógico vai de 990 a 1015 hPa
-  (marcas a cada 5), a faixa onde a pressão daqui vive: uma quedinha de poucos
-  hPa já mexe a agulha de verdade, em vez de sumir numa escala 980–1040.
+- **🧭 Reloginho com escala curta** — o medidor analógico vai de 1000 a 1020 hPa
+  (faixa conferida em São Luís em 2026: 1005,2 a 1017,7), mostrador grande
+  tipo relógio, com marquinha fina a cada 0,5 hPa, média a cada 1 e número a
+  cada 5: leitura exata de 0,5 em 0,5 no olho, e uma quedinha de poucos hPa
+  já mexe a agulha de verdade, em vez de sumir numa escala 980–1040.
   Fora da faixa, a agulha encosta na ponta.
 - **🔄 Atualização ao abrir** — abrir o app instalado já entra na versão nova:
   a página força a checagem do service worker a cada abertura e recarrega uma

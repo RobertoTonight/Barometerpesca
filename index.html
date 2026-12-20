@@ -63,7 +63,7 @@
   .cartao.largo { grid-column: 1 / -1; }
 
   .medidor-wrap { text-align: center; margin: 10px 0 0; }
-  .medidor-wrap svg { width: 250px; max-width: 78vw; height: auto; }
+  .medidor-wrap svg { width: min(100%, 380px); height: auto; }
 
   h2 { font-size: 17px; color: #7fd1c0; margin: 22px 0 8px; }
   canvas { width: 100%; height: 230px; background: #10262b; border-radius: 14px; display: block; }
@@ -208,15 +208,19 @@
 </div>
 
 <div class="medidor-wrap" aria-hidden="true">
-  <svg viewBox="0 0 260 165">
-    <path d="M30 145 A105 105 0 0 1 230 145" fill="none" stroke="#1f454e" stroke-width="16" stroke-linecap="round"/>
-    <path d="M30 145 A105 105 0 0 1 86 57" fill="none" stroke="#38bdf8" stroke-width="16" stroke-linecap="round"/>
-    <path d="M174 57 A105 105 0 0 1 230 145" fill="none" stroke="#ef4444" stroke-width="16" stroke-linecap="round" opacity=".75"/>
-    <g id="marcas" font-size="13" fill="#8aa8a2" font-weight="700"></g>
-    <line id="agulha" x1="130" y1="145" x2="130" y2="58" stroke="#fff" stroke-width="5" stroke-linecap="round"
-          style="transform-origin:130px 145px; transition: transform 1.2s ease;"/>
-    <circle cx="130" cy="145" r="10" fill="#f97316"/>
-    <text x="130" y="164" text-anchor="middle" font-size="12" fill="#8aa8a2">1000 · 1010 · 1020 hPa</text>
+  <svg viewBox="0 0 360 248">
+    <path d="M29 196 A151 151 0 0 1 331 196 Z" fill="#122b31" opacity=".55"/>
+    <path d="M22 196 A158 158 0 0 1 338 196" fill="none" stroke="#1f454e" stroke-width="14" stroke-linecap="round"/>
+    <path d="M22 196 A158 158 0 0 1 87.1 68.2" fill="none" stroke="#38bdf8" stroke-width="14" stroke-linecap="round"/>
+    <path d="M272.9 68.2 A158 158 0 0 1 338 196" fill="none" stroke="#ef4444" stroke-width="14" stroke-linecap="round" opacity=".75"/>
+    <g id="marcas"></g>
+    <g id="agulha" style="transform-origin:180px 196px; transition: transform 1.2s ease;">
+      <polygon points="180,52 184.5,196 175.5,196" fill="#fff"/>
+      <line x1="180" y1="196" x2="180" y2="217" stroke="#f97316" stroke-width="7" stroke-linecap="round"/>
+      <circle cx="180" cy="220" r="7.5" fill="#f97316" stroke="#fff" stroke-width="2"/>
+    </g>
+    <circle cx="180" cy="196" r="11" fill="#f97316"/>
+    <text x="180" y="244" text-anchor="middle" font-size="13" fill="#8aa8a2">hPa</text>
   </svg>
 </div>
 
@@ -414,14 +418,39 @@ function corDaQueda(queda) {
 // São Luís em 2026 inteiro foi de 1005,2 a 1017,7 hPa — a escala cobre
 // o ano com folga e uma quedinha de poucos hPa já mexe a agulha.
 var MEDIDOR_MIN = 1000, MEDIDOR_MAX = 1020;
+// Mostrador tipo relógio: marquinha fina a cada 0,5 hPa (4,5°), média a
+// cada 1 hPa, grande + número a cada 5 hPa — leitura exata de 0,5 em 0,5
+// no olho. (0,1 hPa seriam 200 marquinhas: vira mingau, ninguém lê.)
 (function marcas() {
   var g = $("marcas"), ns = "http://www.w3.org/2000/svg";
-  [1000, 1005, 1010, 1015, 1020].forEach(function (p) {
+  var cx = 180, cy = 196, rFora = 146;
+  function ponto(r, p) {
     var ang = Math.PI * (1 - (p - MEDIDOR_MIN) / (MEDIDOR_MAX - MEDIDOR_MIN));
-    var x = 130 + 86 * Math.cos(ang), y = 145 - 86 * Math.sin(ang);
+    return [cx + r * Math.cos(ang), cy - r * Math.sin(ang)];
+  }
+  for (var i = 0; i <= 40; i++) {
+    var p = MEDIDOR_MIN + i * 0.5;
+    var grande = i % 10 === 0, media = i % 2 === 0;
+    var comp = grande ? 20 : media ? 13 : 7;
+    var a = ponto(rFora, p), b = ponto(rFora - comp, p);
+    var l = document.createElementNS(ns, "line");
+    l.setAttribute("x1", a[0].toFixed(1)); l.setAttribute("y1", a[1].toFixed(1));
+    l.setAttribute("x2", b[0].toFixed(1)); l.setAttribute("y2", b[1].toFixed(1));
+    l.setAttribute("stroke", grande ? "#e8f4f2" : media ? "#8aa8a2" : "#5f7f79");
+    l.setAttribute("stroke-width", grande ? 3.6 : media ? 2.4 : 1.6);
+    l.setAttribute("stroke-linecap", "round");
+    g.appendChild(l);
+  }
+  // números por dentro das marcas, sem encostar nos arcos coloridos
+  [1000, 1005, 1010, 1015, 1020].forEach(function (p) {
+    var xy = ponto(100, p);
     var t = document.createElementNS(ns, "text");
-    t.setAttribute("x", x); t.setAttribute("y", y + 4);
+    t.setAttribute("x", xy[0].toFixed(1)); t.setAttribute("y", xy[1].toFixed(1));
     t.setAttribute("text-anchor", "middle");
+    t.setAttribute("dominant-baseline", "central");
+    t.setAttribute("font-size", "17");
+    t.setAttribute("font-weight", "700");
+    t.setAttribute("fill", "#a9c6c0");
     t.textContent = p;
     g.appendChild(t);
   });
