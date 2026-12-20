@@ -1124,8 +1124,8 @@ function cartaoPonto(p, nesteAparelho) {
     window.scrollTo({ top: 0, behavior: "smooth" });
   });
   var mapa = document.createElement("a");
-  mapa.textContent = "🗺️ Abrir no mapa";
-  mapa.href = "https://www.google.com/maps/search/?api=1&query=" +
+  mapa.textContent = "🗺️ Como chegar (mapa)";
+  mapa.href = "https://www.google.com/maps/dir/?api=1&destination=" +
     encodeURIComponent(p.lat + "," + p.lon);
   mapa.target = "_blank"; mapa.rel = "noopener noreferrer";
   acoes.appendChild(usar); acoes.appendChild(mapa);
