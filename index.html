@@ -143,6 +143,14 @@
   .local-opcoes { display: grid; grid-template-columns: 1fr; gap: 8px; }
   .local-opcoes button { text-align: left; background: #1f454e; line-height: 1.4; }
   .local-opcoes button.escolhido { background: #1d9e75; outline: 2px solid #7fd1c0; }
+  .mapa-escolha { margin-top: 10px; }
+  #mapaPonto {
+    height: 340px; border-radius: 14px; overflow: hidden;
+    border: 1px solid #1f454e; background: #0f242a; z-index: 0;
+  }
+  .mapa-ajuda { font-size: 14px; color: #d7e8e4; line-height: 1.5; margin: 8px 0; }
+  .coords-linha { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .coords-linha label { margin-top: 0 !important; }
   .form-erro { color: #f2c14e; font-size: 15px; font-weight: 700; line-height: 1.5; margin-top: 12px; }
   button:disabled { opacity: .55; cursor: wait; }
 
@@ -312,8 +320,33 @@
 
     <label>Onde fica o ponto? *</label>
     <div class="local-opcoes">
-      <button type="button" id="btnLocalAtual" class="escolhido"></button>
       <button type="button" id="btnLocalGps">📡 Usar minha localização agora (GPS)</button>
+      <button type="button" id="btnLocalMapa">🗺️ Escolher no mapa</button>
+      <button type="button" id="btnLocalCoords">⌨️ Digitar as coordenadas</button>
+    </div>
+    <div class="mapa-escolha oculto" id="blocoMapa">
+      <div class="mapa-ajuda">Toca no lugar exato do pesqueiro (ou arrasta o
+        alfinete 📍). Depois confirma no botão verde.</div>
+      <div id="mapaPonto"></div>
+      <div class="form-ajuda" id="mapaCoords"></div>
+      <button class="btn-largo" id="btnConfirmarMapa" type="button">✅ Usar este lugar do mapa</button>
+    </div>
+    <div class="oculto" id="blocoCoords">
+      <div class="coords-linha">
+        <div>
+          <label for="pontoLat">Latitude</label>
+          <input id="pontoLat" type="text" inputmode="decimal" autocomplete="off"
+                 placeholder="Ex.: -2,5297">
+        </div>
+        <div>
+          <label for="pontoLon">Longitude</label>
+          <input id="pontoLon" type="text" inputmode="decimal" autocomplete="off"
+                 placeholder="Ex.: -44,3028">
+        </div>
+      </div>
+      <div class="form-ajuda">Como aparece no Google Maps: latitude negativa
+        aqui no Brasil (sul), longitude negativa também (oeste).</div>
+      <button class="btn-largo" id="btnConfirmarCoords" type="button">✅ Usar estas coordenadas</button>
     </div>
     <div class="form-ajuda" id="pontoLocalEscolhido"></div>
 
@@ -562,7 +595,6 @@ function carregar() {
   $("local").textContent = ponto.nome;
   $("atualizado").textContent = "atualizando…";
   mostrarLua();
-  atualizarOpcaoLocalAtual();
   carregarPontos();
   carregarMare();
   fetch(urlPrevisao())
@@ -1046,7 +1078,7 @@ var pontosCompartilhados = [];
 var pontosLocais = [];       // neste aparelho: privados + compartilhados pendentes
 var pontosMeus = {};         // id no banco -> segredo do dono (só neste aparelho)
 var pontosCarregando = false;
-var pontoLocalEscolhido = null; // { lat, lon, origem: "atual" | "gps" }
+var pontoLocalEscolhido = null; // { lat, lon, origem: "gps" | "mapa" | "coords" | "ponto" }
 var compartilharEscolhido = true; // padrão do formulário: compartilhar
 var editandoPonto = null;    // null | { tipo:"banco", id, segredo, autor }
                              //      | { tipo:"local", cliente_id, autor, compartilhar }
@@ -1137,7 +1169,7 @@ function validarNovoPonto(nome, autor, descricao, local, compartilhar) {
   }
   if (!local || !isFinite(local.lat) || !isFinite(local.lon) ||
       Math.abs(local.lat) > 90 || Math.abs(local.lon) > 180) {
-    return { erro: "Escolhe onde fica o ponto: ponto atual do app ou teu GPS." };
+    return { erro: "Escolhe onde fica o ponto: teu GPS, o mapa ou as coordenadas." };
   }
   var ponto = {
     cliente_id: novoClienteId(), nome: nome, autor: autor, descricao: descricao,
@@ -1447,18 +1479,102 @@ function carregarPontos() {
 }
 
 // formulário
-function atualizarOpcaoLocalAtual() {
-  $("btnLocalAtual").textContent = "📍 Usar o ponto atual do app (" + ponto.nome + ")";
-  if (!pontoLocalEscolhido || pontoLocalEscolhido.origem === "atual") {
-    escolherLocal({ lat: ponto.lat, lon: ponto.lon, origem: "atual" },
-      "Vai salvar em: " + ponto.nome + " (" + fmt(ponto.lat, 4) + ", " + fmt(ponto.lon, 4) + ").");
-  }
-}
+var mapaLeaflet = null;      // mapa de escolha (Leaflet, carregado só ao abrir)
+var marcadorMapa = null;
+var posicaoMapa = null;      // { lat, lon } onde o alfinete está agora
+var leafletCarregando = false;
+
 function escolherLocal(local, texto) {
   pontoLocalEscolhido = local;
-  $("btnLocalAtual").classList.toggle("escolhido", local.origem === "atual");
   $("btnLocalGps").classList.toggle("escolhido", local.origem === "gps");
+  $("btnLocalMapa").classList.toggle("escolhido", local.origem === "mapa");
+  $("btnLocalCoords").classList.toggle("escolhido", local.origem === "coords");
   $("pontoLocalEscolhido").textContent = texto;
+}
+function limparLocalEscolhido() {
+  pontoLocalEscolhido = null;
+  $("btnLocalGps").classList.remove("escolhido");
+  $("btnLocalMapa").classList.remove("escolhido");
+  $("btnLocalCoords").classList.remove("escolhido");
+  $("blocoMapa").classList.add("oculto");
+  $("blocoCoords").classList.add("oculto");
+  $("pontoLocalEscolhido").textContent =
+    "Marca o lugar de um dos três jeitos acima: GPS, mapa ou coordenadas.";
+}
+function mostrarPosicaoMapa() {
+  if (!posicaoMapa) return;
+  $("mapaCoords").textContent = "Alfinete em: " + fmt(posicaoMapa.lat, 5) +
+    ", " + fmt(posicaoMapa.lon, 5) + ". Toca em outro lugar ou arrasta pra ajustar.";
+}
+function moverAlfinete(lat, lon) {
+  posicaoMapa = { lat: lat, lon: lon };
+  if (marcadorMapa) marcadorMapa.setLatLng([lat, lon]);
+  mostrarPosicaoMapa();
+}
+// Leaflet + OpenStreetMap, grátis, carregados só quando a pessoa abre o
+// mapa (o resto do app não depende deles). Atribuição do OSM é obrigatória
+// e vem no canto do mapa.
+function carregarLeaflet(pronto) {
+  if (window.L) { pronto(); return; }
+  if (leafletCarregando) {
+    var espera = setInterval(function () {
+      if (window.L) { clearInterval(espera); pronto(); }
+    }, 150);
+    return;
+  }
+  leafletCarregando = true;
+  var css = document.createElement("link");
+  css.rel = "stylesheet";
+  css.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
+  document.head.appendChild(css);
+  var js = document.createElement("script");
+  js.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
+  js.onload = function () { pronto(); };
+  js.onerror = function () {
+    leafletCarregando = false;
+    erroFormPonto("Não consegui carregar o mapa (internet?). " +
+      "Usa o GPS ou digita as coordenadas.");
+  };
+  document.head.appendChild(js);
+}
+function abrirMapaEscolha() {
+  $("blocoMapa").classList.remove("oculto");
+  $("blocoCoords").classList.add("oculto");
+  erroFormPonto("");
+  // Começa olhando pro lugar já escolhido (editando) ou pro ponto do app
+  // só como vista inicial — nada é salvo sem tocar em "Usar este lugar".
+  var centro = pontoLocalEscolhido
+    ? { lat: pontoLocalEscolhido.lat, lon: pontoLocalEscolhido.lon }
+    : { lat: ponto.lat, lon: ponto.lon };
+  carregarLeaflet(function () {
+    if (!mapaLeaflet) {
+      mapaLeaflet = L.map("mapaPonto").setView([centro.lat, centro.lon], 13);
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+      }).addTo(mapaLeaflet);
+      marcadorMapa = L.marker([centro.lat, centro.lon], { draggable: true })
+        .addTo(mapaLeaflet);
+      marcadorMapa.on("dragend", function () {
+        var ll = marcadorMapa.getLatLng();
+        moverAlfinete(ll.lat, ll.lng);
+      });
+      mapaLeaflet.on("click", function (e) {
+        moverAlfinete(e.latlng.lat, e.latlng.lng);
+      });
+    } else {
+      mapaLeaflet.setView([centro.lat, centro.lon], 13);
+    }
+    moverAlfinete(centro.lat, centro.lon);
+    setTimeout(function () { mapaLeaflet.invalidateSize(); }, 60);
+    $("mapaPonto").scrollIntoView({ behavior: "smooth", block: "center" });
+  });
+}
+function numeroCoordenada(texto) {
+  var limpo = String(texto || "").trim().replace(/\s+/g, "").replace(",", ".");
+  if (!/^-?\d+(\.\d+)?$/.test(limpo)) return null;
+  var n = Number(limpo);
+  return isFinite(n) ? n : null;
 }
 function erroFormPonto(msg) {
   var el = $("pontoErro");
@@ -1493,10 +1609,11 @@ function prepararFormEdicao(p, titulo) {
   $("pontoAutor").readOnly = true; // nome de quem colocou não muda
   $("pontoAutorAjuda").textContent = "Teu nome fica como está: quem colocou o ponto não muda.";
   $("blocoVisibilidade").classList.add("oculto"); // compartilhar/privado não muda na edição
-  $("btnLocalAtual").textContent = "📍 Usar o ponto atual do app (" + ponto.nome + ")";
+  $("blocoMapa").classList.add("oculto");
+  $("blocoCoords").classList.add("oculto");
   escolherLocal({ lat: p.lat, lon: p.lon, origem: "ponto" },
     "Vai manter onde está (" + fmt(p.lat, 4) + ", " + fmt(p.lon, 4) +
-    "). Pra mudar o lugar, usa o ponto atual do app ou teu GPS.");
+    "). Pra mudar o lugar, usa teu GPS, o mapa ou as coordenadas.");
   erroFormPonto("");
   $("btnSalvarPonto").disabled = false;
   $("btnSalvarPonto").textContent = "Salvar mudanças";
@@ -1523,7 +1640,7 @@ $("btnAbrirFormPonto").addEventListener("click", function () {
     limparEdicao();
     erroFormPonto("");
     escolherVisibilidade(true); // padrão: compartilhar
-    atualizarOpcaoLocalAtual();
+    limparLocalEscolhido();
     try { $("pontoAutor").value = localStorage.getItem("barometro_dom_autor") || ""; } catch (e) {}
     $("pontoNome").focus();
   } else {
@@ -1536,9 +1653,41 @@ $("btnCancelarPonto").addEventListener("click", function () {
   limparEdicao();
   erroFormPonto("");
 });
-$("btnLocalAtual").addEventListener("click", atualizarOpcaoLocalAtual);
+$("btnLocalMapa").addEventListener("click", abrirMapaEscolha);
+$("btnConfirmarMapa").addEventListener("click", function () {
+  if (!posicaoMapa) { erroFormPonto("Toca no mapa pra colocar o alfinete no lugar."); return; }
+  erroFormPonto("");
+  escolherLocal({ lat: posicaoMapa.lat, lon: posicaoMapa.lon, origem: "mapa" },
+    "Vai salvar no lugar do mapa (" + fmt(posicaoMapa.lat, 5) + ", " +
+    fmt(posicaoMapa.lon, 5) + ").");
+});
+$("btnLocalCoords").addEventListener("click", function () {
+  $("blocoCoords").classList.remove("oculto");
+  $("blocoMapa").classList.add("oculto");
+  erroFormPonto("");
+  if (pontoLocalEscolhido) {
+    $("pontoLat").value = fmt(pontoLocalEscolhido.lat, 5).replace(".", ",");
+    $("pontoLon").value = fmt(pontoLocalEscolhido.lon, 5).replace(".", ",");
+  }
+  $("pontoLat").focus();
+});
+$("btnConfirmarCoords").addEventListener("click", function () {
+  var lat = numeroCoordenada($("pontoLat").value);
+  var lon = numeroCoordenada($("pontoLon").value);
+  if (lat === null || lon === null || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+    erroFormPonto("Coordenada inválida. Confere: latitude entre -90 e 90, " +
+      "longitude entre -180 e 180. Ex.: -2,5297 e -44,3028.");
+    return;
+  }
+  erroFormPonto("");
+  escolherLocal({ lat: lat, lon: lon, origem: "coords" },
+    "Vai salvar nas coordenadas digitadas (" + fmt(lat, 5) + ", " + fmt(lon, 5) + ").");
+});
 $("btnLocalGps").addEventListener("click", function () {
-  if (!navigator.geolocation) { erroFormPonto("Este navegador não tem GPS. Usa o ponto atual do app."); return; }
+  if (!navigator.geolocation) {
+    erroFormPonto("Este navegador não tem GPS. Escolhe no mapa ou digita as coordenadas.");
+    return;
+  }
   erroFormPonto("");
   $("pontoLocalEscolhido").textContent = "pegando tua localização…";
   navigator.geolocation.getCurrentPosition(
@@ -1548,8 +1697,9 @@ $("btnLocalGps").addEventListener("click", function () {
         fmt(pos.coords.latitude, 4) + ", " + fmt(pos.coords.longitude, 4) + ").");
     },
     function () {
-      erroFormPonto("Não consegui o GPS. Libera a localização no navegador ou usa o ponto atual do app.");
-      atualizarOpcaoLocalAtual();
+      erroFormPonto("Não consegui o GPS. Libera a localização no navegador, " +
+        "escolhe no mapa ou digita as coordenadas.");
+      if (!pontoLocalEscolhido) limparLocalEscolhido();
     },
     { timeout: 12000 }
   );

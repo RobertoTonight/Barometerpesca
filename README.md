@@ -6,10 +6,17 @@ queda da pressão, peixinho de língua de fora na hora do peixe, gráfico das ú
 Sem propaganda, sem rastreamento. Dados do [Open-Meteo](https://open-meteo.com)
 (grátis, sem chave), buscados direto do navegador.
 
+Novidade 21/12/2026: marcar o lugar do ponto ficou de três jeitos — GPS
+de onde a pessoa está, **escolher no mapa** (Leaflet + OpenStreetMap,
+carregados só ao abrir o mapa; toca ou arrasta o alfinete e confirma) ou
+**digitar as coordenadas** (aceita vírgula decimal). Saiu o botão "usar o
+ponto atual do app", que era sobra de teste. Vale também ao editar o ponto.
+
 Novidades 20/12/2026:
 
 - **🎣 Pontos de pesca da galera** — lista aberta: qualquer um adiciona ponto
-  (nome do lugar, bom pra quê, localização pelo ponto atual do app ou GPS),
+  (nome do lugar, bom pra quê, localização pelo GPS, pelo mapa ou por
+  coordenadas digitadas),
   mas **quem colocou fica identificado** (nome obrigatório, aparece no ponto),
   pra ninguém fazer merda escondido. Cada ponto tem botão "Ver pressão e
   maré aqui" e "Como chegar (mapa)" (rota de onde a pessoa está até o
