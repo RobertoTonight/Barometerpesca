@@ -174,15 +174,66 @@
   .aviso { text-align: center; color: #f2c14e; font-size: 15px; margin: 18px 0; line-height: 1.55; }
   .rodape { text-align: center; color: #5f7d77; font-size: 12px; margin-top: 28px; line-height: 1.6; }
   .oculto { display: none !important; }
+
+  .topo {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    background: #122b31; border: 1px solid rgba(127,209,192,.22);
+    border-radius: 18px; padding: 14px 16px; margin-bottom: 6px;
+  }
+  .topo h1 { text-align: left; font-size: clamp(21px, 6vw, 26px); }
+  .tema-btn {
+    flex: 0 0 auto; width: 62px; height: 34px; border-radius: 999px; padding: 3px;
+    background: #1f454e; position: relative; cursor: pointer;
+  }
+  .tema-btn .bolinha {
+    display: flex; align-items: center; justify-content: center;
+    width: 28px; height: 28px; border-radius: 50%; background: #0d1b1e;
+    font-size: 16px; line-height: 1; transition: transform .25s ease;
+  }
+  body.claro .tema-btn { background: #bfe3da; }
+  body.claro .tema-btn .bolinha { transform: translateX(28px); background: #fff7d6; }
+
+  /* Tema claro */
+  body.claro { background: linear-gradient(180deg, #eef7f4 0%, #dcefe9 100%); color: #12333a; }
+  body.claro .topo { background: #ffffff; border-color: rgba(18,51,58,.14); }
+  body.claro h1, body.claro h2 { color: #0b6b5c; }
+  body.claro .pressao .un, body.claro .legenda, body.claro .rodape { color: #4c6b66; }
+  body.claro .dois-numeros { color: #33554f; }
+  body.claro .dois-numeros b { color: #12333a; }
+  body.claro .peixe-box { background: #ffffff; }
+  body.claro .peixe-box.bom { background: #d9f2e2; }
+  body.claro .peixe-box.otimo { background: #ffe3d3; }
+  body.claro .peixe-box.ruim { background: #e3e9ef; }
+  body.claro .peixe-texto, body.claro .mare-detalhe, body.claro .lua-detalhe,
+  body.claro .pontos-intro, body.claro .ponto-desc, body.claro .mapa-ajuda { color: #33554f; }
+  body.claro .cartao, body.claro .mare-box, body.claro .lua-box, body.claro .pontos-box { background: #ffffff; }
+  body.claro .cartao .rotulo, body.claro .mare-dia, body.claro .mare-nota,
+  body.claro .ponto-meta, body.claro .form-ajuda, body.claro .pontos-vazio { color: #4c6b66; }
+  body.claro .cartao .detalhe, body.claro .mare-linha .altura { color: #33554f; }
+  body.claro canvas { background: #ffffff; }
+  body.claro .mare-linha { border-bottom-color: rgba(18,51,58,.12); }
+  body.claro .lua-leitura b, body.claro .ponto-autor { color: #0b6b5c; }
+  body.claro .sol-linha { border-top-color: rgba(18,51,58,.14); }
+  body.claro .pontos-status { background: #eef7f4; color: #33554f; }
+  body.claro .pontos-status.ok { color: #0b6b5c; }
+  body.claro .ponto-card { background: #eef7f4; border-color: rgba(18,51,58,.12); }
+  body.claro .form-ponto { border-top-color: rgba(18,51,58,.14); }
+  body.claro .form-ponto input, body.claro .form-ponto textarea,
+  body.claro .busca input { background: #ffffff; border-color: #9fc6bc; color: #12333a; }
+  body.claro #mapaPonto { background: #eef7f4; border-color: #9fc6bc; }
+  body.claro .resultados button { background: #ffffff; color: #12333a; }
+  body.claro .visibilidade-opcoes .sub-opcao { color: #e8f4f2; }
 </style>
 </head>
 <body>
 
-<h1>🎣 Barômetro do Pescador</h1>
-<div class="sub">Pressão, maré, lua, sol e pontos da galera — sem propaganda</div>
+<div class="topo">
+  <h1>🎣 Barômetro do Pescador</h1>
+  <button class="tema-btn" id="temaBtn" type="button" aria-label="Alternar tema claro e escuro" title="Tema claro/escuro"><span class="bolinha" id="temaBolinha">🌙</span></button>
+</div>
 
-<div class="local" id="local">São Luís/MA</div>
-<div class="atualizado" id="atualizado">carregando…</div>
+<div class="local oculto" id="local">São Luís/MA</div>
+<div class="atualizado oculto" id="atualizado">carregando…</div>
 
 <div class="pressao"><span class="num" id="num">----</span> <span class="un">hPa</span></div>
 <div class="tendencia" id="tendencia">lendo a pressão…</div>
@@ -1925,6 +1976,25 @@ if ("serviceWorker" in navigator) {
 
 carregar();
 setInterval(carregar, 15 * 60 * 1000); // atualiza a cada 15 min com a página aberta
+</script>
+
+<script>
+(function () {
+  var salvo = null;
+  try { salvo = localStorage.getItem("barometro-tema"); } catch (e) {}
+  function aplicar(claro) {
+    document.body.classList.toggle("claro", claro);
+    document.getElementById("temaBolinha").textContent = claro ? "☀️" : "🌙";
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", claro ? "#eef7f4" : "#0d1b1e");
+  }
+  aplicar(salvo === "claro");
+  document.getElementById("temaBtn").addEventListener("click", function () {
+    var claro = !document.body.classList.contains("claro");
+    aplicar(claro);
+    try { localStorage.setItem("barometro-tema", claro ? "claro" : "escuro"); } catch (e) {}
+  });
+})();
 </script>
 </body>
 </html>

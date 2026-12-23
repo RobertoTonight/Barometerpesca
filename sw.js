@@ -2,7 +2,7 @@
 // A cada abertura a página é buscada na rede primeiro: se tiver versão
 // nova, ela já entra sozinha. O cache é só reserva pra abrir sem internet.
 // Os dados de pressão/maré vêm sempre da rede (Open-Meteo), nunca do cache.
-var CACHE = "barometro-do-pescador-v13";
+var CACHE = "barometro-do-pescador-v14";
 var ARQUIVOS = ["./", "./index.html", "./manifest.json", "./icon.svg"];
 
 self.addEventListener("install", function (e) {
